@@ -1,7 +1,7 @@
 # Maintainer: ALi3naTEd0 <ali3nated0@protonmail.com>
 pkgname=rateme
 pkgver=1.1.8
-pkgrel=1
+pkgrel=2
 pkgdesc="Rate Me! - A music album rating application"  # Note the exclamation mark here
 arch=('x86_64')
 url="https://github.com/ALi3naTEd0/RateMe"
@@ -21,8 +21,8 @@ depends=(
 # Flutter SDK is fetched and pinned here instead of relying on a system-wide
 # Flutter install. This keeps the build self-contained and reproducible, and
 # avoids `flutter upgrade` trying to write into a system directory it can't.
-# Flutter 3.44.0 release commit
-_fluttercommit=559ffa3f75e7402d65a8def9c28389a9b2e6fe42
+# Flutter 3.47.2 release commit
+_fluttercommit=d3b14c876900e553bc736ca19295fc09e3853e8e
 makedepends=(
     'git'
     'clang'

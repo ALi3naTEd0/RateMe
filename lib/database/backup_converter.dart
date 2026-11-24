@@ -56,8 +56,6 @@ class BackupConverter {
         dialogTitle: 'Save converted backup as',
         fileName: newFilename,
         bytes: Uint8List.fromList(utf8.encode(jsonEncode(convertedData))),
-        type: FileType.custom,
-        allowedExtensions: ['json'],
       );
 
       if (outputUri == null) {

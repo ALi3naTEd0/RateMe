@@ -69,8 +69,6 @@ class ShareWidgetState extends State<ShareWidget> {
           dialogTitle: 'Save image as',
           fileName: fileName,
           bytes: pngBytes,
-          type: FileType.custom,
-          allowedExtensions: ['png'],
         );
         if (saveUri != null) {
           savedPath = saveUri.toFilePath();

@@ -1104,8 +1104,6 @@ class UserData {
         dialogTitle: 'Export Album',
         fileName: '$safeAlbumName.json',
         bytes: Uint8List.fromList(utf8.encode(jsonData)),
-        type: FileType.custom,
-        allowedExtensions: ['json'],
       );
 
       if (outputUri == null) {
@@ -1167,8 +1165,6 @@ class UserData {
         dialogTitle: 'Export All Data',
         fileName: 'rateme_backup_$timestamp.json',
         bytes: Uint8List.fromList(utf8.encode(jsonData)),
-        type: FileType.custom,
-        allowedExtensions: ['json'],
       );
 
       if (outputUri == null) {

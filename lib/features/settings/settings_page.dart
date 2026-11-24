@@ -814,8 +814,6 @@ class _SettingsPageState extends State<SettingsPage> {
         dialogTitle: 'Export Backup As',
         fileName: 'rateme_backup.json',
         bytes: Uint8List.fromList(utf8.encode(jsonString)),
-        type: FileType.custom,
-        allowedExtensions: ['json'],
       );
 
       if (!mounted) return;

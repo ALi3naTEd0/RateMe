@@ -93,8 +93,6 @@ class _SharedPreferencesPageState extends State<SharedPreferencesPage> {
         dialogTitle: 'Save preferences as',
         fileName: defaultFileName,
         bytes: Uint8List.fromList(utf8.encode(jsonData)),
-        type: FileType.custom,
-        allowedExtensions: ['json'],
         windowsOptions: const WindowsOptions(lockParentWindow: true),
         linuxOptions: const LinuxOptions(lockParentWindow: true),
       );
