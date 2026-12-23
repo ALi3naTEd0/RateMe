@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-1] - 2026-12-22
+
 ### Added
 
 - **Fixed Menu:** Collection, Search and Lists are always one tap away, at the bottom on phones and at the left on computers, where it shrinks to icons in narrow windows.
@@ -24,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Discogs Links:** Found also for artists who signed the album with another name.
 - **Spotify Links:** A pasted album link works without keys or Premium: the same album is found on Apple Music or Deezer.
-- **Shared Images:** They carry the album color, show both decimals of the rating, and the Light option works while the app is dark.
+- **Shared Images:** They look the same from any screen size, carry the album color, show both decimals of the rating, and the Light option works while the app is dark.
 - **Clear Search Errors:** When a service fails, the app says why instead of "Nothing found", and new Spotify and Discogs keys are only saved if they can really search.
 - **Spotify Search:** Asks for 10 albums at a time, the most Spotify now allows.
 - **Keys in Logs:** Service keys no longer appear in the app's log.

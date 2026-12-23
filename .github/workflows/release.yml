@@ -29,9 +29,6 @@ on:
           # Builds and tests everything without creating a release
           - test
         default: 'draft'
-  push:
-    tags:
-      - 'v*'  # matches any version tag starting with 'v'
 
 permissions:
   contents: write
@@ -358,6 +355,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', github.event.inputs.version) || github.ref }}
+          # Publishing a draft tags the commit it was built from
+          target_commitish: ${{ github.sha }}
           name: Release v${{ steps.get_version.outputs.VERSION }}
           body: ${{ steps.extract_release_notes.outputs.RELEASE_NOTES }}
           files: dist/**/*
