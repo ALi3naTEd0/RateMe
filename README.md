@@ -12,6 +12,9 @@
 <a href="https://discord.gg/kFGQckFz">
   <img src="https://img.shields.io/badge/Discord-Join%20Chat-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord Server">
 </a>
+<a href="https://github.com/sponsors/ALi3naTEd0">
+  <img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub">
+</a>
 
 </div>
 
@@ -28,6 +31,7 @@
 [Development](#development) •
 [Roadmap](#roadmap) •
 [Contributing](#contributions) •
+[Sponsor](#sponsor) •
 [License](#license) •
 [Acknowledgements](#acknowledgements) •
 [Contact](#contact) •
@@ -68,9 +72,16 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 ## Screenshots
 
-| | | |
-|:-------------------------:|:-------------------------:|:-------------------------:|
-|![Screenshot 1](https://i.imgur.com/jjclzhS.png)       |  ![Screenshot 2](https://i.imgur.com/m73eQXI.png)|![Screenshot 3](https://i.imgur.com/ve8LkiB.png)|
+![Collection](docs/images/collection.webp)
+
+![Album](docs/images/album.webp)
+
+<p align="center">
+  <img src="docs/images/phone-collection.webp" width="24%" alt="Collection on a phone">
+  <img src="docs/images/phone-album.webp" width="24%" alt="Album on a phone">
+  <img src="docs/images/phone-yellow.webp" width="24%" alt="Album with a yellow cover">
+  <img src="docs/images/phone-red.webp" width="24%" alt="Album in light mode">
+</p>
 
 ## Getting Started
 
@@ -88,37 +99,37 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 | Platform | Format | Download |
 |:--------:|:------:|:--------:|
-| Windows | Installer | [**RateMe_1.1.8-1.exe**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1.exe) |
-| Windows | Portable | [**RateMe_1.1.8-1_portable.zip**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1_portable.zip) |
-| macOS | Universal | [**RateMe_1.1.8-1.dmg**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1.dmg) |
+| Windows | Installer | [**RateMe_2.0.0-1.exe**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.exe) |
+| Windows | Portable | [**RateMe_2.0.0-1_portable.zip**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1_portable.zip) |
+| macOS | Universal | [**RateMe_2.0.0-1.dmg**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.dmg) |
 
 ### Linux Packages
 
 | Format | Architecture | Download |
 |:------:|:-----------:|:--------:|
-| AppImage | x86_64 | [**RateMe_1.1.8-1.AppImage**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1.AppImage) |
-| DEB | amd64 | [**RateMe_1.1.8-1_amd64.deb**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1_amd64.deb) |
-| RPM | x86_64 | [**RateMe_1.1.8-1_x86_64.rpm**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1_x86_64.rpm) |
-| Flatpak | Universal | [**RateMe_1.1.8-1.flatpak**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1.flatpak) |
+| AppImage | x86_64 | [**RateMe_2.0.0-1.AppImage**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.AppImage) |
+| DEB | amd64 | [**RateMe_2.0.0-1_amd64.deb**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1_amd64.deb) |
+| RPM | x86_64 | [**RateMe_2.0.0-1_x86_64.rpm**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1_x86_64.rpm) |
+| Flatpak | Universal | [**RateMe_2.0.0-1.flatpak**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.flatpak) |
 | Arch Linux | - | [**AUR Instructions**](#arch-linux) |
 
 ### Mobile Applications
 
 | Platform | Version | Download |
 |:--------:|:-------:|:--------:|
-| Android | Universal | [**RateMe_1.1.8-1.apk**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1.apk) |
-| Android | arm64-v8a | [**RateMe_1.1.8-1_arm64-v8a.apk**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1_arm64-v8a.apk) |
-| Android | armeabi-v7a | [**RateMe_1.1.8-1_armeabi-v7a.apk**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1_armeabi-v7a.apk) |
-| Android | x86_64 | [**RateMe_1.1.8-1_x86_64.apk**](../../releases/download/v1.1.8-1/RateMe_1.1.8-1_x86_64.apk) |
+| Android | Universal | [**RateMe_2.0.0-1.apk**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.apk) |
+| Android | arm64-v8a | [**RateMe_2.0.0-1_arm64-v8a.apk**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1_arm64-v8a.apk) |
+| Android | armeabi-v7a | [**RateMe_2.0.0-1_armeabi-v7a.apk**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1_armeabi-v7a.apk) |
+| Android | x86_64 | [**RateMe_2.0.0-1_x86_64.apk**](../../releases/download/v2.0.0-1/RateMe_2.0.0-1_x86_64.apk) |
 
 </div>
 
 ## Installation
 
 ### Windows
-1. Installer: Run `RateMe_1.1.8-1.exe` and follow the installation wizard
+1. Installer: Run `RateMe_2.0.0-1.exe` and follow the installation wizard
    - Or -
-2. Portable: Extract `RateMe_1.1.8-1_portable.zip` and run `RateMe.exe`
+2. Portable: Extract `RateMe_2.0.0-1_portable.zip` and run `RateMe.exe`
 
 ### Android
 1. Choose the correct version:
@@ -138,7 +149,7 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 Note: If you're not sure which version to use, install APK-Universal
 
 ### macOS
-1. Download `RateMe_1.1.8-1.dmg`
+1. Download `RateMe_2.0.0-1.dmg`
 2. Open the DMG file
 3. Drag RateMe to your Applications folder
 4. First time running:
@@ -157,50 +168,50 @@ Then try opening the app again. This removes macOS security quarantine.
 ### Linux Installation
 
 #### AppImage
-1. Download `RateMe_1.1.8-1.AppImage`
+1. Download `RateMe_2.0.0-1.AppImage`
 2. Make it executable:
 ```bash
-chmod +x RateMe_1.1.8-1.AppImage
+chmod +x RateMe_2.0.0-1.AppImage
 ```
 3. Run it:
 ```bash
-./RateMe_1.1.8-1.AppImage
+./RateMe_2.0.0-1.AppImage
 ```
 No installation needed - the AppImage is portable and works on most Linux distributions.
 
 #### DEB Package (Ubuntu/Debian)
 ```bash
-sudo apt install ./RateMe_1.1.8-1_amd64.deb
+sudo apt install ./RateMe_2.0.0-1_amd64.deb
 ```
 
 #### RPM Package (Fedora/RHEL)
 ```bash
-sudo dnf install ./RateMe_1.1.8-1_x86_64.rpm
+sudo dnf install ./RateMe_2.0.0-1_x86_64.rpm
 ```
 
 #### Flatpak Installation
 
-1. Download the Flatpak package from [releases](../../releases/download/v1.1.8-1/RateMe_1.1.8-1.flatpak)
+1. Download the Flatpak package from [releases](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.flatpak)
 
 2. Install required runtime (if not already installed):
 ```bash
-flatpak install flathub org.freedesktop.Platform//21.08
+flatpak install flathub org.freedesktop.Platform//23.08
 ```
 
 3. Install RateMe:
 ```bash
-flatpak install ./RateMe_1.1.8-1.flatpak
+flatpak install ./RateMe_2.0.0-1.flatpak
 ```
 
 4. Run RateMe:
 ```bash
-flatpak run com.example.RateMe
+flatpak run com.ali3nated0.rateme
 ```
 
 ##### Uninstallation
 
 ```bash
-flatpak uninstall com.example.RateMe
+flatpak uninstall com.ali3nated0.rateme
 ```
 
 #### Arch Linux
@@ -220,14 +231,6 @@ makepkg -si
 - [Deezer API](https://developers.deezer.com/api): Music streaming platform API for album and track discovery.
 - [Discogs API](https://www.discogs.com/developers/): Deep integration with Discogs for comprehensive album and track information.
 - **JSON Parser for Bandcamp**: A JSON parser is used to search and retrieve detailed album data from Bandcamp links.
-
-## Getting Started
-
-1. **Search for Albums**: Enter an artist or album name to search, or paste a URL from Apple Music, Bandcamp, Spotify, Deezer or Discogs
-2. **Rate Albums**: Open an album and use the sliders to rate each track from 0-10
-3. **Create Lists**: Organize your music by creating custom lists
-4. **Add Album Notes**: Write personal reviews or observations about each album
-5. **Share Your Ratings**: Generate beautiful images of your ratings to share
 
 ## Data Management
 
@@ -463,6 +466,10 @@ To contribute:
 3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
+
+## Sponsor
+
+Rate Me! is free, has no ads and is made by one person. If you enjoy it, you can [sponsor the project on GitHub](https://github.com/sponsors/ALi3naTEd0).
 
 ## License
 
