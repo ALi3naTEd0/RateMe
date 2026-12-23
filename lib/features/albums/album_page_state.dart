@@ -208,7 +208,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
       where: 'id = ?',
       whereArgs: [albumId],
     );
-    if (mounted) showMessage(context, _releaseDate ?? 'Release date updated.');
+    if (mounted) showMessage(context, 'Released $_releaseDate.');
   }
 
   Future<void> _fixCover() async {
@@ -256,11 +256,11 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
         : date;
   }
 
-  String? get _releaseDate => switch (_knownDate) {
-        null => null,
+  String get _releaseDate => switch (_knownDate) {
+        null => '',
         // Services that only know the year say 1 January.
-        DateTime(month: 1, day: 1, :final year) => 'Released $year',
-        final date => 'Released ${DateFormat('d MMMM yyyy').format(date)}',
+        DateTime(month: 1, day: 1, :final year) => '$year',
+        final date => DateFormat('d MMMM yyyy').format(date),
       };
 
   static String _length(int milliseconds) {
@@ -281,7 +281,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
       title: album?.name ?? '',
       artist: album?.artist ?? '',
       facts: [
-        if (_knownDate case final date?) '${date.year}',
+        if (_releaseDate.isNotEmpty) _releaseDate,
         if (tracks.isNotEmpty)
           tracks.length == 1 ? '1 track' : '${tracks.length} tracks',
         if (length > 0) _length(length),
@@ -327,39 +327,47 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
                   () => UserData.exportAlbum(exportData)),
               ...extraMenuItems,
             ],
-      footer: album == null || loading ? const SizedBox() : _footer(album),
+      links: album == null || loading ? null : _links(album),
+      footer: note.trim().isEmpty ? null : _note(),
     );
   }
 
-  Widget _footer(Album album) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium
-        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+  TextStyle? get _muted => Theme.of(context)
+      .textTheme
+      .bodyMedium
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (note.trim().isNotEmpty) ...[
-          Text('Note', style: muted),
+  Widget _note() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Note', style: _muted),
           const SizedBox(height: 4),
-          SelectableText(note, style: theme.textTheme.bodyLarge),
-          const SizedBox(height: 28),
+          SelectableText(note, style: Theme.of(context).textTheme.bodyLarge),
         ],
-        Text('Listen on', style: muted),
-        const SizedBox(height: 4),
-        PlatformMatchWidget(album: album, showTitle: false, buttonSize: 44),
-        const SizedBox(height: 16),
-        OutlinedButton(
-          onPressed: _openRateYourMusic,
-          child: const Text('Rate on RateYourMusic'),
-        ),
-        if (_releaseDate case final date?) ...[
-          const SizedBox(height: 20),
-          Text(date, style: muted),
+      );
+
+  Widget _links(Album album) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The colours depend on where the links are shown.
+          Builder(
+            builder: (context) => Text('Listen on',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ),
+          Transform.translate(
+            // Lines the icons up with the text.
+            offset: const Offset(-8, 0),
+            child: PlatformMatchWidget(
+                album: album, showTitle: false, buttonSize: 44),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: _openRateYourMusic,
+            child: const Text('Rate on RateYourMusic'),
+          ),
         ],
-      ],
-    );
-  }
+      );
 }
 
 Widget albumMenuItem(IconData icon, String label, VoidCallback onTap) =>

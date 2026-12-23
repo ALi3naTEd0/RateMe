@@ -273,11 +273,11 @@ class _CollectionPageState extends State<CollectionPage> {
                         const SizedBox(height: 12),
                         search,
                         const SizedBox(height: 4),
-                        Row(children: [
-                          sort,
-                          const Spacer(),
-                          count,
-                        ]),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [sort, count],
+                        ),
                       ],
                     ],
                     SizedBox(height: desktop ? 28 : 8),

@@ -15,7 +15,7 @@ void main() {
       await pumpPage(tester, size, const SavedAlbumPage(albumId: '1'));
       expect(find.text('Zebra'), findsOneWidget);
       expect(find.text('8.50'), findsOneWidget);
-      expect(find.text('2024 · 3 tracks · 3 min'), findsOneWidget);
+      expect(find.text('2 January 2024 · 3 tracks · 3 min'), findsOneWidget);
       expect(find.text('Track 2'), findsOneWidget);
 
       final slider = tester.widget<Slider>(find.byType(Slider).at(1));
@@ -74,7 +74,7 @@ void main() {
       await settle(tester);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('9.00'), findsOneWidget);
-      expect(find.text('2020 · 2 tracks · 2 min'), findsOneWidget);
+      expect(find.text('6 May 2020 · 2 tracks · 2 min'), findsOneWidget);
       // Lets the time limits of the network requests run out.
       await tester.pump(const Duration(minutes: 1));
     });
@@ -104,6 +104,10 @@ void main() {
           tester, Size(width, 900), const SavedAlbumPage(albumId: '1'));
       expect(tester.getSize(find.text('Track 1')).width, greaterThan(50));
       expect(tester.getSize(find.text('Track 1')).height, lessThan(30));
+      // The links fill the panel, or follow the tracks when there is none.
+      final links = tester.getTopLeft(find.text('Listen on'));
+      final lastTrack = tester.getTopLeft(find.text('Track 3'));
+      expect(links.dx < lastTrack.dx - 100, width >= 740);
       final slider = tester.getSize(find.byType(Slider).first);
       expect(slider.width, greaterThanOrEqualTo(200));
       expect(tester.takeException(), isNull);

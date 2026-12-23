@@ -35,8 +35,11 @@ class AlbumView extends StatelessWidget {
   /// Entries of the "More" menu.
   final List<Widget> menu;
 
+  /// Where to listen to the album.
+  final Widget? links;
+
   /// What follows the tracks.
-  final Widget footer;
+  final Widget? footer;
 
   const AlbumView({
     super.key,
@@ -56,6 +59,7 @@ class AlbumView extends StatelessWidget {
     required this.onNote,
     required this.onShare,
     required this.menu,
+    required this.links,
     required this.footer,
   });
 
@@ -71,7 +75,12 @@ class AlbumView extends StatelessWidget {
       >= 520 => _Layout.beside,
       _ => _Layout.stacked,
     };
-    final panel = ColorUtility.readableOn(color, Colors.white, 5.5);
+    final panel = ColorUtility.panel(color,
+        dim: Theme.of(context).brightness == Brightness.dark);
+    final below = [
+      if (footer case final footer?) footer,
+      if (links case final links? when layout != _Layout.columns) links,
+    ];
     final accent = ColorUtility.readableOn(
         color, Theme.of(context).colorScheme.surface, 3);
 
@@ -104,7 +113,13 @@ class AlbumView extends StatelessWidget {
         ),
       SliverPadding(
         padding: const EdgeInsets.only(top: 28, bottom: 40),
-        sliver: SliverToBoxAdapter(child: footer),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 28,
+            children: below,
+          ),
+        ),
       ),
     ];
 
@@ -163,22 +178,27 @@ class AlbumView extends StatelessWidget {
     );
   }
 
-  Widget _panel(BuildContext context, Color color, Widget child) =>
+  Widget _panel(BuildContext context, _Panel panel, Widget child) =>
       AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: panel.ink == Colors.white
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: color),
+          tween: ColorTween(end: panel.background),
           duration: const Duration(milliseconds: 250),
           builder: (_, value, child) => Material(color: value, child: child),
           child: child,
         ),
       );
 
-  Widget _header(BuildContext context, Color panel, _Layout layout) {
+  Widget _header(BuildContext context, _Panel panel, _Layout layout) {
     final roomy = layout != _Layout.stacked;
     final text = Theme.of(context).textTheme;
-    const white = Colors.white;
-    final soft = white.withValues(alpha: 0.86);
+    final (:background, :ink) = panel;
+    final soft = ink.withValues(alpha: 0.86);
+    final fill = ink == Colors.white
+        ? Colors.black.withValues(alpha: 0.24)
+        : ink.withValues(alpha: 0.12);
 
     final rating = Semantics(
       label: 'Your rating',
@@ -191,7 +211,7 @@ class AlbumView extends StatelessWidget {
                 Flexible(
                   child: FittedBox(
                     child: Text(average > 0 ? average.toStringAsFixed(2) : '–',
-                        style: text.displayLarge?.copyWith(color: white)),
+                        style: text.displayLarge?.copyWith(color: ink)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -210,7 +230,7 @@ class AlbumView extends StatelessWidget {
                     style: text.bodyMedium?.copyWith(color: soft)),
                 FittedBox(
                   child: Text(average > 0 ? average.toStringAsFixed(2) : '–',
-                      style: text.displayMedium?.copyWith(color: white)),
+                      style: text.displayMedium?.copyWith(color: ink)),
                 ),
               ],
             ),
@@ -221,10 +241,10 @@ class AlbumView extends StatelessWidget {
         header: true,
         child: Text(title,
             style: (roomy ? text.headlineLarge : text.headlineMedium)
-                ?.copyWith(color: white)),
+                ?.copyWith(color: ink)),
       ),
       const SizedBox(height: 4),
-      Text(artist, style: text.bodyLarge?.copyWith(color: white)),
+      Text(artist, style: text.bodyLarge?.copyWith(color: ink)),
       const SizedBox(height: 4),
       Text(facts.join(' · '), style: text.bodyMedium?.copyWith(color: soft)),
     ];
@@ -234,7 +254,7 @@ class AlbumView extends StatelessWidget {
         Expanded(
           child: FilledButton(
             onPressed: onAddToList,
-            style: _button(white, panel),
+            style: _button(ink, background),
             child: const FittedBox(
               fit: BoxFit.scaleDown,
               child: Text('Add to list', maxLines: 1),
@@ -244,7 +264,7 @@ class AlbumView extends StatelessWidget {
         const SizedBox(width: 8),
         FilledButton(
           onPressed: onNote,
-          style: _button(Colors.black.withValues(alpha: 0.24), white),
+          style: _button(fill, ink),
           child: Text(hasNote ? 'Edit note' : 'Note', maxLines: 1),
         ),
         const SizedBox(width: 8),
@@ -253,8 +273,8 @@ class AlbumView extends StatelessWidget {
           tooltip: 'Share as image',
           icon: const Icon(Icons.ios_share, size: 20),
           style: IconButton.styleFrom(
-            backgroundColor: Colors.black.withValues(alpha: 0.24),
-            foregroundColor: white,
+            backgroundColor: fill,
+            foregroundColor: ink,
             fixedSize: const Size.square(44),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -277,7 +297,7 @@ class AlbumView extends StatelessWidget {
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
                   tooltip: 'Back',
-                  color: white,
+                  color: ink,
                   icon: const Icon(Icons.arrow_back),
                 ),
                 Transform.translate(
@@ -289,7 +309,7 @@ class AlbumView extends StatelessWidget {
                           ? controller.close()
                           : controller.open(),
                       tooltip: 'More',
-                      color: white,
+                      color: ink,
                       icon: const Icon(Icons.more_horiz),
                     ),
                   ),
@@ -340,7 +360,29 @@ class AlbumView extends StatelessWidget {
         ],
         SizedBox(height: roomy ? 24 : 18),
         actions,
+        if (links case final links? when layout == _Layout.columns) ...[
+          const SizedBox(height: 28),
+          _onPanel(context, ink, soft, links),
+        ],
       ],
+    );
+  }
+
+  /// Gives [child] the colours that are readable on the panel.
+  Widget _onPanel(BuildContext context, Color ink, Color soft, Widget child) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme:
+            theme.colorScheme.copyWith(onSurface: ink, onSurfaceVariant: soft),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: ink,
+            side: BorderSide(color: ink.withValues(alpha: 0.3)),
+          ).merge(theme.outlinedButtonTheme.style),
+        ),
+      ),
+      child: child,
     );
   }
 
@@ -351,6 +393,8 @@ class AlbumView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14),
       );
 }
+
+typedef _Panel = ({Color background, Color ink});
 
 /// How the album and its tracks share the page.
 enum _Layout {

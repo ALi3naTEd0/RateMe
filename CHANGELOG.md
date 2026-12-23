@@ -15,13 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **New Look:** Calmer neutral colors, larger covers and clearer text in light and dark. Every album page takes its color from the cover.
+- **New Look:** Calmer neutral colors, larger covers and clearer text in light and dark. Every album page takes the true color of its cover, with dark text when that color is light, and shows the full release date and the links to listen next to the cover on wide windows.
 - **Albums Save Themselves:** A new album joins the collection with its first rating, note or list; there is no save button.
 - **Shorter Settings:** Only what is used often is on the first page; the repair tools moved to Advanced. The text color of buttons is now chosen automatically, and search remembers the last service used.
 - **One Complete Backup:** Settings is now the only place to export and import the collection, and the backup also includes album notes and platform links. The list menu had a second, incomplete backup; it is now a direct "Share as Image" button. Older backup files still import.
 
 ### Fixed
 
+- **Clear Search Errors:** When a service fails, the app says why instead of "Nothing found", and new Spotify and Discogs keys are only saved if they can really search.
+- **Spotify Search:** Asks for 10 albums at a time, the most Spotify now allows.
+- **Keys in Logs:** Service keys no longer appear in the app's log.
 - **Safer Import:** An import either completes or changes nothing, keeps the original rating dates, and no longer reports success for files that aren't RateMe backups.
 
 ## [1.1.8-1] - 2026-10-19

@@ -106,7 +106,7 @@ class PlatformService {
       final results = await SearchService.searchAlbum(
         query,
         '', // artistName is empty for generic search
-        platform,
+        platform: platform,
       );
 
       // Return the results list or an empty list if null

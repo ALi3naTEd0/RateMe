@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_keys.dart';
 import '../../core/services/logging.dart';
+import '../../core/services/service_failure.dart';
 import '../../database/api_key_manager.dart';
 
 /// The services that only work with keys of the user.
@@ -13,6 +14,7 @@ enum MusicService {
     keyLabel: 'Client ID',
     secretLabel: 'Client secret',
     portal: 'https://developer.spotify.com/dashboard/',
+    requirement: 'Spotify only gives them to Premium accounts. ',
     redirect: 'https://ali3nated0.github.io/RateMe/callback/',
   ),
   discogs(
@@ -28,12 +30,16 @@ enum MusicService {
     required this.secretLabel,
     required this.portal,
     this.redirect,
+    this.requirement = '',
   });
 
   final String name;
   final String keyLabel;
   final String secretLabel;
   final String portal;
+
+  /// What else the service asks for, as a sentence.
+  final String requirement;
 
   /// An address the service asks for when creating the keys.
   final String? redirect;
@@ -51,8 +57,14 @@ enum MusicService {
 
   /// Returns what is wrong with the keys, or null once they are saved.
   Future<String?> save(String key, String secret) async {
-    if (this == spotify && !await ApiKeys.testSpotifyCredentials(key, secret)) {
-      return 'Spotify did not accept these keys.';
+    try {
+      await (this == spotify
+          ? ApiKeys.checkSpotifyKeys(key, secret)
+          : ApiKeys.checkDiscogsKeys(key, secret));
+    } catch (e) {
+      final failure = ServiceFailure.from(name, e);
+      Logging.severe('The $name keys do not work: $failure');
+      return failure.message;
     }
     await (this == spotify
         ? ApiKeys.saveSpotifyKeys(key, secret)
@@ -148,8 +160,9 @@ class _ServiceKeysDialogState extends State<_ServiceKeysDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('${service.name} only answers apps with keys. They are '
-                  'free: create an app on its website, then paste its keys '
-                  'here.'),
+                      'free: create an app on its website, then paste its keys '
+                      'here. ${service.requirement}'
+                  .trim()),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => launchUrl(Uri.parse(service.portal),

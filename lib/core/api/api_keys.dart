@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import '../../database/api_key_manager.dart';
 import '../services/logging.dart';
+import '../services/service_failure.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../database/database_helper.dart';
 
@@ -80,6 +83,10 @@ class ApiKeys {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
 
+      // Forgets the permission obtained with the previous keys.
+      await DatabaseHelper.instance.saveSetting('spotify_access_token', '');
+      await DatabaseHelper.instance.saveSetting('spotify_token_expiry', '0');
+
       Logging.severe('Saved Spotify API keys');
     } catch (e) {
       Logging.severe('Error saving Spotify API keys: $e');
@@ -119,38 +126,41 @@ class ApiKeys {
     }
   }
 
-  /// Test the Spotify credentials by attempting to get a token
-  static Future<bool> testSpotifyCredentials(
-      String clientId, String clientSecret) async {
-    try {
-      Logging.severe('Testing Spotify credentials');
-
-      // Use the same method as in _getSpotifyAccessToken - credentials in POST body
-      final response = await http.post(
-        Uri.parse('https://accounts.spotify.com/api/token'),
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: {
-          'grant_type': 'client_credentials',
-          'client_id': clientId,
-          'client_secret': clientSecret,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        Logging.severe('Spotify credentials test: SUCCESS');
-        return true;
-      } else {
-        Logging.severe(
-            'Spotify credentials test: FAILED - ${response.statusCode} ${response.body}');
-        return false;
-      }
-    } catch (e) {
-      Logging.severe('Error testing Spotify credentials: $e');
-      return false;
+  /// Searches with these keys, since Spotify can accept keys that are not
+  /// allowed to search. Throws a [ServiceFailure] when they do not work.
+  static Future<void> checkSpotifyKeys(String id, String secret) async {
+    final login = await http.post(
+      Uri.parse('https://accounts.spotify.com/api/token'),
+      body: {
+        'grant_type': 'client_credentials',
+        'client_id': id,
+        'client_secret': secret,
+      },
+    ).timeout(_checkTime);
+    // Wrong keys are answered with a 400 here.
+    if (login.statusCode == 400) {
+      throw const ServiceFailure('Spotify', FailureKind.rejected);
     }
+    ServiceFailure.check('Spotify', login);
+    final token = jsonDecode(login.body)['access_token'];
+    final search = await http.get(
+      Uri.parse('https://api.spotify.com/v1/search?q=love&type=album&limit=1'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(_checkTime);
+    ServiceFailure.check('Spotify', search);
   }
+
+  /// Searches with these keys. Throws a [ServiceFailure] when they do not work.
+  static Future<void> checkDiscogsKeys(String key, String secret) async {
+    final search = await http.get(
+      Uri.https('api.discogs.com', '/database/search',
+          {'q': 'love', 'per_page': '1', 'key': key, 'secret': secret}),
+      headers: {'User-Agent': 'RateMe/1.0'},
+    ).timeout(_checkTime);
+    ServiceFailure.check('Discogs', search);
+  }
+
+  static const _checkTime = Duration(seconds: 15);
 
   // Add connection status methods
 

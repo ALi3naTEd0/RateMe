@@ -4,6 +4,7 @@ import 'dart:math'
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart'; // Add import for DateFormat
 import 'logging.dart';
+import 'service_failure.dart';
 import '../../features/platforms/platform_service.dart';
 import '../api/api_keys.dart';
 import '../../database/search_history_db.dart';
@@ -71,10 +72,13 @@ class SearchService {
     }
   }
 
-  /// Search for an album on a given platform
+  /// Search for an album on a given platform.
+  ///
+  /// With [throwOnFailure] a service that does not answer throws a
+  /// [ServiceFailure] instead of looking like a search without results.
   static Future<Map<String, dynamic>?> searchAlbum(
       String albumName, String artistName,
-      [SearchPlatform? platform]) async {
+      {SearchPlatform? platform, bool throwOnFailure = false}) async {
     // If platform is not provided, use spotify as default
     final SearchPlatform effectivePlatform = platform ?? SearchPlatform.spotify;
 
@@ -92,15 +96,15 @@ class SearchService {
     } else if (lowerQuery.contains('bandcamp.com')) {
       Logging.severe(
           'URL detection in searchAlbum: Switching to Bandcamp for URL: $query');
-      return await searchBandcamp(query);
+      return await searchBandcamp(query, throwOnFailure: throwOnFailure);
     } else if (lowerQuery.contains('deezer.com')) {
       Logging.severe(
           'URL detection in searchAlbum: Switching to Deezer for URL: $query');
-      return await searchDeezer(query);
+      return await searchDeezer(query, throwOnFailure: throwOnFailure);
     } else if (lowerQuery.contains('spotify.com')) {
       Logging.severe(
           'URL detection in searchAlbum: Switching to Spotify for URL: $query');
-      return await searchSpotify(query);
+      return await searchSpotify(query, throwOnFailure: throwOnFailure);
     } else if (lowerQuery.contains('discogs.com')) {
       Logging.severe(
           'URL detection in searchAlbum: Switching to Discogs for URL: $query');
@@ -215,20 +219,20 @@ class SearchService {
         lowerQuery.contains('itunes.apple.com')) {
       Logging.severe(
           'URL detection in searchAlbum: Switching to iTunes for URL: $query');
-      return await searchITunes(query);
+      return await searchITunes(query, throwOnFailure: throwOnFailure);
     }
     // If it's not a URL, use the specified platform
     switch (effectivePlatform) {
       case SearchPlatform.spotify:
-        return await searchSpotify(query);
+        return await searchSpotify(query, throwOnFailure: throwOnFailure);
       case SearchPlatform.itunes:
-        return await searchITunes(query);
+        return await searchITunes(query, throwOnFailure: throwOnFailure);
       case SearchPlatform.bandcamp:
-        return await searchBandcamp(query);
+        return await searchBandcamp(query, throwOnFailure: throwOnFailure);
       case SearchPlatform.deezer:
-        return await searchDeezer(query);
+        return await searchDeezer(query, throwOnFailure: throwOnFailure);
       case SearchPlatform.discogs:
-        return await searchDiscogs(query);
+        return await searchDiscogs(query, throwOnFailure: throwOnFailure);
     }
   }
 
@@ -310,7 +314,7 @@ class SearchService {
 
   // Search on iTunes - using the more sophisticated approach from the original code
   static Future<Map<String, dynamic>?> searchITunes(String query,
-      {int limit = 25}) async {
+      {int limit = 25, bool throwOnFailure = false}) async {
     try {
       // Check if this is an Apple Music or iTunes URL
       if (query.toLowerCase().contains('music.apple.com') ||
@@ -376,9 +380,7 @@ class SearchService {
           'https://itunes.apple.com/search?term=${Uri.encodeComponent(query)}'
           '&entity=album&limit=50&sort=recent');
       final searchResponse = await http.get(searchUrl);
-      if (searchResponse.statusCode != 200) {
-        throw 'iTunes API error: ${searchResponse.statusCode}';
-      }
+      ServiceFailure.check('Apple Music', searchResponse);
       final searchData = jsonDecode(searchResponse.body);
       Logging.severe(
           'iTunes general search returned ${searchData['resultCount']} results');
@@ -387,9 +389,7 @@ class SearchService {
           'https://itunes.apple.com/search?term=${Uri.encodeComponent(query)}'
           '&attribute=artistTerm&entity=album&limit=100');
       final artistSearchResponse = await http.get(artistSearchUrl);
-      if (artistSearchResponse.statusCode != 200) {
-        throw 'iTunes artist search API error: ${artistSearchResponse.statusCode}';
-      }
+      ServiceFailure.check('Apple Music', artistSearchResponse);
       final artistSearchData = jsonDecode(artistSearchResponse.body);
       Logging.severe(
           'iTunes artist-specific search returned ${artistSearchData['resultCount']} results');
@@ -421,6 +421,7 @@ class SearchService {
       return {'results': validAlbums};
     } catch (e, stack) {
       Logging.severe('Error searching iTunes', e, stack);
+      if (throwOnFailure) throw ServiceFailure.from('Apple Music', e);
       return null;
     }
   }
@@ -557,7 +558,7 @@ class SearchService {
 
   // Search on Spotify
   static Future<Map<String, dynamic>?> searchSpotify(String query,
-      {int limit = 25}) async {
+      {int limit = 25, bool throwOnFailure = false}) async {
     try {
       // Check if the query is a Spotify URL
       if (query.toLowerCase().contains('spotify.com') &&
@@ -576,7 +577,8 @@ class SearchService {
               Uri.parse('https://api.spotify.com/v1/albums/$albumId');
           final albumResponse = await http
               .get(albumUrl, headers: {'Authorization': 'Bearer $accessToken'});
-          if (albumResponse.statusCode == 200) {
+          ServiceFailure.check('Spotify', albumResponse);
+          {
             final albumData = jsonDecode(albumResponse.body);
 
             // CRITICAL FIX: Add debugging for direct URL album fetching
@@ -645,24 +647,12 @@ class SearchService {
       // Standard search for non-URL queries
       final encodedQuery = Uri.encodeComponent(query);
       // Get access token - fix the authentication method
-      String accessToken;
-      try {
-        // We need to get a proper access token using the client credentials flow
-        // Current approach in ApiKeys.getSpotifyToken() just gives a Basic Auth token, not an access token
-        accessToken = await _getSpotifyAccessToken();
-        Logging.severe(
-            'Got Spotify access token: ${accessToken.substring(0, 10)}...');
-      } catch (e, stack) {
-        Logging.severe('Error getting Spotify token', e, stack);
-        throw 'Error getting Spotify token: $e';
-      }
+      final accessToken = await _getSpotifyAccessToken();
       final url = Uri.parse(
-          'https://api.spotify.com/v1/search?q=$encodedQuery&type=album&limit=50');
+          'https://api.spotify.com/v1/search?q=$encodedQuery&type=album&limit=10');
       final response = await http
           .get(url, headers: {'Authorization': 'Bearer $accessToken'});
-      if (response.statusCode != 200) {
-        throw 'Spotify API error: ${response.statusCode}';
-      }
+      ServiceFailure.check('Spotify', response);
       final data = jsonDecode(response.body);
       if (!data.containsKey('albums') || !data['albums'].containsKey('items')) {
         return null;
@@ -676,8 +666,8 @@ class SearchService {
           'collectionName': album['name'],
           'artist': album['artists'][0]['name'],
           'artistName': album['artists'][0]['name'],
-          'artworkUrl': album['images'][0]['url'],
-          'artworkUrl100': album['images'][0]['url'],
+          'artworkUrl': (album['images'] as List?)?.firstOrNull?['url'] ?? '',
+          'artworkUrl100': (album['images'] as List?)?.firstOrNull?['url'] ?? '',
           'url': album['external_urls']['spotify'],
           'platform': 'spotify',
           'releaseDate': album['release_date'],
@@ -686,6 +676,7 @@ class SearchService {
       return {'results': results};
     } catch (e, stack) {
       Logging.severe('Error searching Spotify', e, stack);
+      if (throwOnFailure) throw ServiceFailure.from('Spotify', e);
       return null;
     }
   }
@@ -701,8 +692,7 @@ class SearchService {
           clientSecret == null ||
           clientId.isEmpty ||
           clientSecret.isEmpty) {
-        Logging.severe('Spotify API credentials not configured or empty');
-        return '';
+        throw const ServiceFailure('Spotify', FailureKind.noKeys);
       }
 
       Logging.severe(
@@ -730,17 +720,22 @@ class SearchService {
         // Log the full response body for debugging
         Logging.severe(
             'Spotify token error: ${response.statusCode} ${response.body}');
-        throw Exception('Failed to get Spotify token: ${response.statusCode}');
+        // Wrong keys are answered with a 400 here.
+        throw ServiceFailure(
+            'Spotify',
+            response.statusCode < 402
+                ? FailureKind.rejected
+                : FailureKind.unavailable);
       }
     } catch (e, stack) {
       Logging.severe('Error in _getSpotifyAccessToken', e, stack);
-      throw Exception('Error getting Spotify token: $e');
+      rethrow;
     }
   }
 
   // Search on Deezer - Enhanced to properly handle URL detection and previews
   static Future<Map<String, dynamic>?> searchDeezer(String query,
-      {int limit = 25}) async {
+      {int limit = 25, bool throwOnFailure = false}) async {
     try {
       // Check if the query is a Deezer URL
       if (query.toLowerCase().contains('deezer.com') &&
@@ -828,13 +823,15 @@ class SearchService {
           'https://api.deezer.com/search/album?q=$encodedQuery&limit=50');
       Logging.severe('Deezer search URL: $url');
       final response = await http.get(url);
-      if (response.statusCode != 200) {
-        throw 'Deezer API error: ${response.statusCode}';
-      }
+      ServiceFailure.check('Deezer', response);
       final data = jsonDecode(response.body);
       if (!data.containsKey('data')) {
-        Logging.severe('Deezer search response missing "data" field.');
-        return null;
+        // Deezer reports its errors inside a normal answer; 4 is "too many".
+        throw ServiceFailure(
+            'Deezer',
+            data['error']?['code'] == 4
+                ? FailureKind.busy
+                : FailureKind.unavailable);
       }
 
       // Log the number of results we're getting
@@ -895,6 +892,7 @@ class SearchService {
       return {'results': results};
     } catch (e, stack) {
       Logging.severe('Error searching Deezer', e, stack);
+      if (throwOnFailure) throw ServiceFailure.from('Deezer', e);
       return null;
     }
   }
@@ -1349,7 +1347,7 @@ class SearchService {
 
   // Add the missing searchBandcamp method
   static Future<Map<String, dynamic>?> searchBandcamp(String query,
-      {int limit = 10}) async {
+      {int limit = 10, bool throwOnFailure = false}) async {
     try {
       Logging.severe('Starting Bandcamp search with query: $query');
       // Check if this is a Bandcamp URL
@@ -1465,13 +1463,14 @@ class SearchService {
       };
     } catch (e, stack) {
       Logging.severe('Error in Bandcamp search', e, stack);
+      if (throwOnFailure) throw ServiceFailure.from('Bandcamp', e);
       return null;
     }
   }
 
   // Fix the searchDiscogs method to remove the 30 seconds of preloading
   static Future<Map<String, dynamic>?> searchDiscogs(String query,
-      {int limit = 25}) async {
+      {int limit = 25, bool throwOnFailure = false}) async {
     try {
       Logging.severe('Starting Discogs search with query: $query');
 
@@ -1479,7 +1478,7 @@ class SearchService {
       final discogsCredentials = await _getDiscogsCredentials();
       if (discogsCredentials == null) {
         Logging.severe('Discogs API credentials not available');
-        return {'results': []};
+        throw const ServiceFailure('Discogs', FailureKind.noKeys);
       }
 
       final consumerKey = discogsCredentials['key'];
@@ -1606,6 +1605,7 @@ class SearchService {
         },
       );
 
+      ServiceFailure.check('Discogs', albumResponse);
       final List<Map<String, dynamic>> allResults = [];
 
       if (albumResponse.statusCode == 200) {
@@ -1681,6 +1681,7 @@ class SearchService {
       return {'results': allResults};
     } catch (e, stack) {
       Logging.severe('Error searching Discogs', e, stack);
+      if (throwOnFailure) throw ServiceFailure.from('Discogs', e);
       return {'results': []};
     }
   }

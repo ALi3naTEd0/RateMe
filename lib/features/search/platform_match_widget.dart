@@ -523,12 +523,11 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
 
   /// Build skeleton loading buttons while waiting for platform matches
   Widget _buildSkeletonButtons() {
-    return Row(
+    return Wrap(
+      spacing: 6,
       children: [
-        for (int i = 0; i < _supportedPlatforms.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
+        for (final _ in _supportedPlatforms)
           PlatformButtonSkeleton(size: widget.buttonSize),
-        ],
       ],
     );
   }
@@ -593,17 +592,9 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
         iconPath = '';
     }
 
-    // Determine icon color based on theme and selection state
+    // The icons take the color of the text around them
     final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
-    final iconColor = isSelected
-        ? Theme.of(context).colorScheme.primary
-        : (isDarkTheme ? Colors.white : Colors.black);
-
-    // Log when Bandcamp is selected
-    if (normalizedPlatform == 'bandcamp' && isSelected) {
-      Logging.severe(
-          'Bandcamp icon IS selected! Using primary color: ${Theme.of(context).colorScheme.primary}');
-    }
+    final iconColor = Theme.of(context).colorScheme.onSurface;
 
     // Create button content
     final buttonContent = SizedBox(

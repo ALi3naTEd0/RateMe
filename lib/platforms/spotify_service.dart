@@ -75,7 +75,7 @@ class SpotifyService extends PlatformServiceBase {
       String query, String token, String originalArtist, String originalAlbum,
       {bool considerArtist = true}) async {
     final searchUrl = Uri.parse(
-        'https://api.spotify.com/v1/search?q=$query&type=album&limit=50');
+        'https://api.spotify.com/v1/search?q=$query&type=album&limit=10');
 
     final response = await http.get(
       searchUrl,
@@ -83,7 +83,8 @@ class SpotifyService extends PlatformServiceBase {
     );
 
     if (response.statusCode != 200) {
-      Logging.severe('Spotify API error: ${response.statusCode}');
+      Logging.severe(
+          'Spotify API error: ${response.statusCode} ${response.body}');
       return null;
     }
 

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/services/logging.dart';
 import '../../core/services/search_service.dart';
+import '../../core/services/service_failure.dart';
 import '../../core/utils/clipboard_detector.dart';
 import '../../database/database_helper.dart';
 import '../../platforms/middleware/deezer_middleware.dart';
@@ -14,6 +15,7 @@ import '../../ui/widgets/page_layout.dart';
 import '../albums/details_page.dart';
 import '../albums/saved_album_page.dart';
 import '../collection/collection_album.dart';
+import '../settings/service_keys_dialog.dart';
 
 typedef AlbumSearch = Future<Map<String, dynamic>?> Function(
     String query, SearchPlatform platform);
@@ -48,6 +50,9 @@ class _SearchPageState extends State<SearchPage> {
   Map<String, CollectionAlbum> _savedById = {};
   Map<String, CollectionAlbum> _savedByName = {};
   bool _loading = false;
+
+  /// Why the last search has no answer, when a service failed.
+  ServiceFailure? _failure;
 
   /// The search on screen, so a slow older answer never replaces a newer one.
   String _query = '';
@@ -164,24 +169,35 @@ class _SearchPageState extends State<SearchPage> {
     setState(() {
       _query = query;
       _loading = query.isNotEmpty;
+      _failure = null;
       if (query.isEmpty) _results = [];
     });
     if (query.isEmpty) return;
 
     var results = <Map<String, dynamic>>[];
+    ServiceFailure? failure;
     try {
       final search = widget.search ??
-          (query, service) => SearchService.searchAlbum(query, '', service);
-      final answer = await search(query, _service);
+          (query, service) => SearchService.searchAlbum(query, '',
+              platform: service, throwOnFailure: true);
+      final answer =
+          await search(query, _service).timeout(const Duration(seconds: 30));
       results = List<Map<String, dynamic>>.from(answer?['results'] ?? []);
     } catch (e, stack) {
       Logging.severe('Error performing search', e, stack);
+      failure = ServiceFailure.from(_services[_service]!, e);
     }
     if (!mounted || request != _request) return;
     setState(() {
       _results = results;
+      _failure = failure;
       _loading = false;
     });
+  }
+
+  Future<void> _fixKeys(MusicService service) async {
+    await showServiceKeysDialog(context, service);
+    if (mounted) _search(_query);
   }
 
   void _openLink(String link) {
@@ -338,7 +354,13 @@ class _SearchPageState extends State<SearchPage> {
             SliverPadding(
               padding: gutter.copyWith(top: 16, bottom: 28),
               sliver: SliverList.list(children: [
-                if (_query.isNotEmpty && !_loading && _results.isEmpty)
+                if (_failure case final failure? when !_loading)
+                  _FailureNotice(
+                    failure: failure,
+                    onRetry: () => _search(_query),
+                    onFixKeys: _fixKeys,
+                  )
+                else if (_query.isNotEmpty && !_loading && _results.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 12, bottom: 28),
                     child: Text(
@@ -483,6 +505,51 @@ class _ResultRow extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Says that a service failed, and offers the way out of it.
+class _FailureNotice extends StatelessWidget {
+  final ServiceFailure failure;
+  final VoidCallback onRetry;
+  final ValueChanged<MusicService> onFixKeys;
+
+  const _FailureNotice({
+    required this.failure,
+    required this.onRetry,
+    required this.onFixKeys,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final service = failure.aboutKeys
+        ? MusicService.values
+            .where((service) => service.name == failure.service)
+            .firstOrNull
+        : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(failure.message,
+                style: Theme.of(context).textTheme.bodyLarge),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: service == null ? onRetry : () => onFixKeys(service),
+            child: Text(service == null
+                ? 'Try again'
+                : failure.kind == FailureKind.noKeys
+                    ? 'Add keys'
+                    : 'Check keys'),
+          ),
+        ],
       ),
     );
   }

@@ -10,6 +10,24 @@ import 'helpers.dart';
 void main() {
   useTestDatabases();
 
+  test('text on an album panel is readable on any color', () {
+    for (var hue = 0.0; hue < 360; hue += 15) {
+      for (final saturation in [0.0, 0.5, 1.0]) {
+        for (var lightness = 0.0; lightness <= 1; lightness += 0.1) {
+          final (:background, :ink) = ColorUtility.panel(
+              HSLColor.fromAHSL(1, hue, saturation, lightness).toColor(),
+              dim: hue % 30 == 0);
+          final a = background.computeLuminance() + 0.05;
+          final b = ink.computeLuminance() + 0.05;
+          expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5));
+        }
+      }
+    }
+    // A yellow cover stays yellow.
+    const yellow = Color(0xFFC3B41E);
+    expect(ColorUtility.panel(yellow).background, yellow);
+  });
+
   test('the collection loads averages from rated tracks only', () async {
     await fill();
     final albums = {for (final a in await CollectionAlbum.loadAll()) a.id: a};

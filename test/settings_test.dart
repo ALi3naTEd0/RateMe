@@ -20,7 +20,7 @@ void main() {
         (tester) async {
       await tester.runAsync(() => ThemeService.setThemeMode(ThemeMode.dark));
       await pumpPage(tester, size, const SettingsPage());
-      expect(find.text('Needs your own free keys'), findsNWidgets(2));
+      expect(find.text('Needs your own keys'), findsNWidgets(2));
 
       await tester.tap(find.text('Light'));
       await settle(tester);

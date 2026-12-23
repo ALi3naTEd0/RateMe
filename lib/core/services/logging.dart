@@ -78,6 +78,15 @@ class Logging {
     }
   }
 
+  static final _secrets = RegExp(
+      r'\b((?:key|secret|client_secret|access_token)=)[^&\s,]+',
+      caseSensitive: false);
+
+  /// Hides the keys that travel in the addresses of some services.
+  @visibleForTesting
+  static String withoutSecrets(String text) =>
+      text.replaceAllMapped(_secrets, (match) => '${match[1]}***');
+
   /// Internal log method that filters by category and formats the output
   static void _log(String level, String message,
       [Object? error, StackTrace? stackTrace]) {
@@ -94,14 +103,14 @@ class Logging {
 
     // Format for regular debug.log
     final logMessage =
-        '${DateTime.now().toIso8601String()} | $level | $message';
+        '${DateTime.now().toIso8601String()} | $level | ${withoutSecrets(message)}';
 
     // Print to console
     debugPrint('LOG: $logMessage');
 
     // If there's an error, log it too
     if (error != null) {
-      debugPrint('ERROR: $error');
+      debugPrint('ERROR: ${withoutSecrets('$error')}');
       if (stackTrace != null) {
         debugPrint(
             'STACK: ${stackTrace.toString().split('\n').take(10).join('\n')}');

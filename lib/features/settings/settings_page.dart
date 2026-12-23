@@ -169,7 +169,7 @@ class _SettingsPageState extends State<SettingsPage> {
   static String _keysLabel(bool? connected) => switch (connected) {
         null => '',
         true => 'Connected',
-        false => 'Needs your own free keys',
+        false => 'Needs your own keys',
       };
 
   @override

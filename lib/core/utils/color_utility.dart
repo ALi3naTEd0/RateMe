@@ -74,6 +74,32 @@ class ColorUtility {
     return hsl.toColor();
   }
 
+  /// How to fill a large area with [color]: the background, as close to the
+  /// real colour as possible, and the text colour that is readable on it.
+  ///
+  /// With [dim] very light colours are toned down, so they do not dazzle next
+  /// to a dark page.
+  static ({Color background, Color ink}) panel(Color color,
+      {bool dim = false}) {
+    if (dim) {
+      var hsl = HSLColor.fromColor(color);
+      while (hsl.toColor().computeLuminance() > 0.45) {
+        hsl = hsl.withLightness(hsl.lightness - 0.01);
+      }
+      color = hsl.toColor();
+    }
+    const dark = Color(0xFF17171A);
+    if (_contrast(color, Colors.white) >= 4.5) {
+      return (background: color, ink: Colors.white);
+    }
+    // A light colour turned dark is a different colour: yellow becomes olive.
+    if (_contrast(color, dark) >= 6) return (background: color, ink: dark);
+    return (
+      background: readableOn(color, Colors.white, 4.5),
+      ink: Colors.white,
+    );
+  }
+
   /// Lightens a color by the given percent
   static Color lighten(Color color, double percent) {
     assert(percent >= 0 && percent <= 1);
