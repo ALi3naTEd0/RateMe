@@ -17,13 +17,14 @@ class DeezerMiddleware {
       {Map<int, double>? initialRatings}) async {
     // Store mounted state before async operations
     final navigatorState = Navigator.of(context);
+    final dialogNavigator = Navigator.of(context, rootNavigator: true);
 
-    // First show a loading dialog with shorter timeout
+    // Closing the loading dialog cancels opening the album
+    var waiting = true;
     showDialog(
       context: context,
-      barrierDismissible: true, // Allow user to dismiss if taking too long
       builder: (ctx) => _buildLoadingDialog(ctx, album),
-    );
+    ).whenComplete(() => waiting = false);
 
     Logging.severe(
         'Starting Deezer album enhancement for: ${album['collectionName'] ?? album['name']}');
@@ -32,8 +33,8 @@ class DeezerMiddleware {
       // Fetch enhanced data with accurate dates
       final enhancedAlbum = await _enhanceDeezerAlbum(album);
 
-      // Close loading dialog - using stored navigator state instead of context
-      navigatorState.pop();
+      if (!waiting) return;
+      dialogNavigator.pop();
 
       // Show the details page with enhanced data - check if still mounted
       if (context.mounted) {
@@ -49,8 +50,8 @@ class DeezerMiddleware {
     } catch (e) {
       Logging.severe('Error enhancing Deezer album', e);
 
-      // Close loading dialog on error
-      navigatorState.pop();
+      if (!waiting) return;
+      dialogNavigator.pop();
 
       // Show details page with original data
       if (context.mounted) {

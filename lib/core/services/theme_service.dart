@@ -87,6 +87,7 @@ class ThemeService extends ChangeNotifier {
       _primaryColor = ColorUtility.defaultColor;
       await _savePrimaryColorToDatabase(_primaryColor);
     }
+    instance.notifyListeners();
   }
 
   /// Preload essential theme settings before UI rendering
@@ -675,117 +676,201 @@ class ThemeService extends ChangeNotifier {
     for (var listener in _listeners) {
       listener(_themeMode, _primaryColor);
     }
+    instance.notifyListeners();
   }
 
-  /// Build the theme data based on brightness and primary color
+  /// Build the theme data based on brightness and primary color.
+  ///
+  /// The app itself stays neutral so the album covers provide the colour. The
+  /// user's primary colour is only an accent for buttons and switches.
   static ThemeData _buildThemeData(Brightness brightness, Color primaryColor) {
-    // No logging at all in theme building - this happens constantly
     final isDark = brightness == Brightness.dark;
 
-    // Color for dark theme background - stronger grey, almost black
-    final darkBackgroundColor =
-        Color.fromRGBO(18, 18, 18, 1.0); // Use RGBA format
-    final darkSurfaceColor = Color.fromRGBO(30, 30, 30, 1.0); // Use RGBA format
+    final background = Color(isDark ? 0xFF131315 : 0xFFF7F7F6);
+    final ink = Color(isDark ? 0xFFF3F3F1 : 0xFF17171A);
+    final muted = Color(isDark ? 0xFFA6A6AE : 0xFF5D5D66);
+    final line = Color(isDark ? 0xFF2D2D32 : 0xFFE0E0DE);
+    final fill = Color(isDark ? 0xFF232327 : 0xFFE9E9E7);
+    final onPrimary = _useDarkButtonText
+        ? Colors.black
+        : ColorUtility.getContrastingColor(primaryColor);
 
-    // Create base text theme with lighter font weights for EVERYTHING
-    final baseTextTheme = TextTheme(
-      displayLarge: TextStyle(fontSize: 96, fontWeight: FontWeight.w300, color: isDark ? Colors.white : Colors.black),
-      displayMedium: TextStyle(fontSize: 60, fontWeight: FontWeight.w300, color: isDark ? Colors.white : Colors.black),
-      displaySmall: TextStyle(fontSize: 48, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      headlineLarge: TextStyle(fontSize: 40, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      headlineMedium: TextStyle(fontSize: 34, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: isDark ? Colors.white : Colors.black),
-      titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: isDark ? Colors.white : Colors.black),
-      bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      bodyMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      bodySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: isDark ? Colors.white : Colors.black),
-      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
-      labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: isDark ? Colors.white : Colors.black),
+    TextStyle text(double size, FontWeight weight, double height,
+            [double spacing = 0, Color? color]) =>
+        TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          height: height / size,
+          letterSpacing: spacing * size,
+          color: color ?? ink,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+
+    final textTheme = TextTheme(
+      displayLarge: text(72, FontWeight.w700, 72, -0.05),
+      displayMedium: text(46, FontWeight.w700, 46, -0.04),
+      displaySmall: text(40, FontWeight.w700, 46, -0.03),
+      headlineLarge: text(34, FontWeight.w700, 40, -0.03),
+      headlineMedium: text(28, FontWeight.w700, 34, -0.02),
+      headlineSmall: text(22, FontWeight.w700, 28, -0.02),
+      titleLarge: text(20, FontWeight.w700, 26, -0.01),
+      titleMedium: text(16, FontWeight.w600, 22),
+      titleSmall: text(15, FontWeight.w600, 21),
+      bodyLarge: text(16, FontWeight.w400, 24),
+      bodyMedium: text(14, FontWeight.w400, 20),
+      bodySmall: text(13, FontWeight.w400, 18, 0, muted),
+      labelLarge: text(15, FontWeight.w600, 20),
+      labelMedium: text(13, FontWeight.w500, 18),
+      labelSmall: text(13, FontWeight.w500, 18, 0, muted),
+    );
+
+    final controlShape =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
+    final buttonStyle = FilledButton.styleFrom(
+      elevation: 0,
+      minimumSize: const Size(44, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      shape: controlShape,
+      textStyle: textTheme.labelLarge,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       primaryColor: primaryColor,
-      textTheme: baseTextTheme, // Apply our lighter text theme globally
+      textTheme: textTheme,
       colorScheme: ColorScheme(
         brightness: brightness,
         primary: primaryColor,
-        onPrimary: _getContrastingColor(primaryColor),
+        onPrimary: onPrimary,
         secondary: primaryColor,
-        onSecondary: _getContrastingColor(primaryColor),
-        error: Colors.red.shade800,
-        onError: Colors.white,
-        surface: isDark ? darkSurfaceColor : Colors.white,
-        onSurface: isDark ? Colors.white : Colors.black,
-        surfaceTint: isDark ? darkBackgroundColor : Colors.white,
+        onSecondary: onPrimary,
+        secondaryContainer: fill,
+        onSecondaryContainer: ink,
+        error: Color(isDark ? 0xFFFF8A80 : 0xFFB3261E),
+        onError: isDark ? Colors.black : Colors.white,
+        surface: background,
+        onSurface: ink,
+        onSurfaceVariant: muted,
+        surfaceContainerLowest: background,
+        surfaceContainerLow: background,
+        surfaceContainer: background,
+        surfaceContainerHigh: isDark ? const Color(0xFF1C1C1F) : Colors.white,
+        surfaceContainerHighest: fill,
+        outline: muted,
+        outlineVariant: line,
+        surfaceTint: Colors.transparent,
       ),
+      scaffoldBackgroundColor: background,
+      dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: background,
         elevation: 0,
-        foregroundColor:
-            isDark ? Colors.white : _getContrastingColor(primaryColor),
+        scrolledUnderElevation: 0,
+        foregroundColor: ink,
         centerTitle: false,
-        shadowColor: Colors.transparent,
-        titleTextStyle: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w400, // Regular weight
-          color: isDark ? Colors.white : Colors.black,
+        titleTextStyle: textTheme.titleLarge,
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: muted,
+        titleTextStyle: textTheme.titleSmall,
+        subtitleTextStyle: textTheme.bodyMedium?.copyWith(color: muted),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        elevation: 0,
+        backgroundColor: background,
+        indicatorColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              color: states.contains(WidgetState.selected) ? ink : muted,
+            )),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return textTheme.labelMedium?.copyWith(
+            color: selected ? ink : muted,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          );
+        }),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: fill,
+        hintStyle: textTheme.bodyLarge?.copyWith(color: muted),
+        labelStyle: textTheme.bodyLarge?.copyWith(color: muted),
+        prefixIconColor: muted,
+        suffixIconColor: muted,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: ink, width: 2),
         ),
       ),
-      scaffoldBackgroundColor: isDark ? darkBackgroundColor : Colors.white,
+      dialogTheme: DialogThemeData(
+        elevation: 0,
+        backgroundColor: isDark ? const Color(0xFF1C1C1F) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle: textTheme.bodyMedium,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        elevation: 3,
+        color: isDark ? const Color(0xFF1C1C1F) : Colors.white,
+        shape: controlShape,
+        textStyle: textTheme.bodyLarge,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: ink,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(color: background),
+        actionTextColor: background,
+        shape: controlShape,
+      ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primaryColor,
-        foregroundColor: _getContrastingColor(primaryColor),
+        foregroundColor: onPrimary,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primaryColor,
-          foregroundColor: _useDarkButtonText
-              ? Colors.black
-              : _getContrastingColor(primaryColor),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w500, // Medium weight for buttons
-          ),
+        style: buttonStyle.copyWith(
+          backgroundColor: WidgetStatePropertyAll(primaryColor),
+          foregroundColor: WidgetStatePropertyAll(onPrimary),
         ),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: primaryColor,
-          foregroundColor: _useDarkButtonText
-              ? Colors.black
-              : _getContrastingColor(primaryColor),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w500, // Medium weight for buttons
-          ),
+      filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ink,
+          side: BorderSide(color: line),
+          minimumSize: const Size(44, 44),
+          shape: controlShape,
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: ink,
+          minimumSize: const Size(44, 44),
+          shape: controlShape,
+          textStyle: textTheme.labelLarge,
         ),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: primaryColor,
-        inactiveTrackColor: primaryColor.withAlpha(76),
+        inactiveTrackColor: fill,
         thumbColor: primaryColor,
-        overlayColor: primaryColor.withAlpha(76),
+        overlayColor: primaryColor.withAlpha(38),
         valueIndicatorColor: primaryColor,
-        valueIndicatorTextStyle: TextStyle(
-          color: _useDarkButtonText ? Colors.black : Colors.white,
-          fontWeight: FontWeight.w400, // Regular weight
-        ),
+        valueIndicatorTextStyle: TextStyle(color: onPrimary),
       ),
     );
-  }
-
-  /// Helper function to determine if white or black text should be used on a background color
-  static Color _getContrastingColor(Color backgroundColor) {
-    // Calculate luminance (brightness) of the color
-    final double luminance = (0.299 * backgroundColor.r +
-            0.587 * backgroundColor.g +
-            0.114 * backgroundColor.b) /
-        255;
-
-    // Use white text on dark backgrounds, black text on light backgrounds
-    return luminance > 0.5 ? Colors.black : Colors.white;
   }
 }

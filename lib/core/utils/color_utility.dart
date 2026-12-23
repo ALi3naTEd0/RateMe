@@ -47,13 +47,31 @@ class ColorUtility {
     return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
   }
 
-  /// Get contrasting text color (black or white) based on background color
-  static Color getContrastingColor(Color backgroundColor) {
-    final double luminance = (0.299 * backgroundColor.r +
-            0.587 * backgroundColor.g +
-            0.114 * backgroundColor.b) /
-        255;
-    return luminance > 0.5 ? Colors.black : Colors.white;
+  /// Get contrasting text color (black or white) based on background color.
+  ///
+  /// White is preferred until it stops being readable, which is how most
+  /// people expect coloured buttons to look.
+  static Color getContrastingColor(Color backgroundColor) =>
+      _contrast(backgroundColor, Colors.white) >= 3
+          ? Colors.white
+          : Colors.black;
+
+  static double _contrast(Color a, Color b) {
+    final la = a.computeLuminance() + 0.05;
+    final lb = b.computeLuminance() + 0.05;
+    return la > lb ? la / lb : lb / la;
+  }
+
+  /// The closest shade of [color] that stands out from [background] by at
+  /// least [ratio] (WCAG contrast), keeping its hue.
+  static Color readableOn(Color color, Color background, double ratio) {
+    final step = background.computeLuminance() > 0.18 ? -0.02 : 0.02;
+    var hsl = HSLColor.fromColor(color);
+    while (_contrast(hsl.toColor(), background) < ratio &&
+        (step < 0 ? hsl.lightness > 0 : hsl.lightness < 1)) {
+      hsl = hsl.withLightness((hsl.lightness + step).clamp(0.0, 1.0));
+    }
+    return hsl.toColor();
   }
 
   /// Lightens a color by the given percent

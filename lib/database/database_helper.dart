@@ -673,18 +673,13 @@ class DatabaseHelper {
   // Album order methods
   Future<void> saveAlbumOrder(List<String> albumIds) async {
     final db = await database;
-    // Clear existing order
-    await db.delete('album_order');
-    // Insert new order
-    for (int i = 0; i < albumIds.length; i++) {
-      await db.insert(
-        'album_order',
-        {
-          'album_id': albumIds[i],
-          'position': i,
-        },
-      );
-    }
+    await db.transaction((txn) async {
+      final batch = txn.batch()..delete('album_order');
+      for (final (position, id) in albumIds.indexed) {
+        batch.insert('album_order', {'album_id': id, 'position': position});
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<List<String>> getAlbumOrder() async {

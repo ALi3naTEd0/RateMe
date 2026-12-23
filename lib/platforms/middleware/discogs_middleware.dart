@@ -16,13 +16,14 @@ class DiscogsMiddleware {
       {Map<int, double>? initialRatings}) async {
     // Store mounted state before async operations
     final navigatorState = Navigator.of(context);
+    final dialogNavigator = Navigator.of(context, rootNavigator: true);
 
-    // First show a loading dialog with shorter timeout
+    // Closing the loading dialog cancels opening the album
+    var waiting = true;
     showDialog(
       context: context,
-      barrierDismissible: true, // Allow user to dismiss if taking too long
       builder: (ctx) => _buildLoadingDialog(ctx, album),
-    );
+    ).whenComplete(() => waiting = false);
 
     Logging.severe(
         'Starting Discogs album enhancement for: ${album['collectionName'] ?? album['name']}');
@@ -31,8 +32,8 @@ class DiscogsMiddleware {
       // Fetch enhanced data
       final enhancedAlbum = await _enhanceDiscogsAlbum(album);
 
-      // Close loading dialog - using stored navigator state instead of context
-      navigatorState.pop();
+      if (!waiting) return;
+      dialogNavigator.pop();
 
       // Show the details page with enhanced data - check if still mounted
       if (context.mounted) {
@@ -46,8 +47,8 @@ class DiscogsMiddleware {
         );
       }
     } catch (e) {
-      // Close loading dialog on error - using stored navigator state instead of context
-      navigatorState.pop();
+      if (!waiting) return;
+      dialogNavigator.pop();
 
       // Show details page with original data - check if still mounted
       if (context.mounted) {
