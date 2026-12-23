@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Fixed Menu:** Collection, Search and Lists are always one tap away, at the bottom on phones and at the left on computers.
+- **Find and Sort Your Albums:** The collection can be searched by name or artist and sorted by your own order, rating, artist, release date or recently rated.
+- **Undo:** Removing an album from a list can be undone.
+
 ### Changed
 
+- **New Look:** Calmer neutral colors, larger covers and clearer text in light and dark. Every album page takes its color from the cover.
+- **Albums Save Themselves:** A new album joins the collection with its first rating, note or list; there is no save button.
+- **Shorter Settings:** Only what is used often is on the first page; the repair tools moved to Advanced. The text color of buttons is now chosen automatically, and search remembers the last service used.
 - **One Complete Backup:** Settings is now the only place to export and import the collection, and the backup also includes album notes and platform links. The list menu had a second, incomplete backup; it is now a direct "Share as Image" button. Older backup files still import.
 
 ### Fixed

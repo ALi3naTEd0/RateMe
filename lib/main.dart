@@ -121,12 +121,7 @@ class _MyAppState extends State<MyApp> {
                 page: ListsPage(refresh: _refresh),
               ),
             ],
-            settingsBuilder: (_) => SettingsPage(
-              currentTheme: ts.ThemeService.themeMode,
-              onThemeChanged: ts.ThemeService.setThemeMode,
-              currentPrimaryColor: ts.ThemeService.primaryColor,
-              onPrimaryColorChanged: ts.ThemeService.setPrimaryColor,
-            ),
+            settingsBuilder: (_) => const SettingsPage(),
           ),
         ),
       );

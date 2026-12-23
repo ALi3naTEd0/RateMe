@@ -40,16 +40,6 @@ class ThemeService extends ChangeNotifier {
   // Standard content max width factor - 85% of screen width (matching AppDimensions)
   static const double contentMaxWidthFactor = 0.85;
 
-  // Define this as a static method that takes context
-  static double getContentMaxWidthFactor(BuildContext context) {
-    // Use 95% width on mobile platforms, 85% on larger screens
-    return Platform.isAndroid ||
-            Platform.isIOS ||
-            MediaQuery.of(context).size.width < 600
-        ? 0.95
-        : 0.85;
-  }
-
   // For backward compatibility, provide a property that uses a default width factor
   // Rename this to avoid duplicate definition
   static double get defaultContentMaxWidthFactor {
@@ -691,9 +681,7 @@ class ThemeService extends ChangeNotifier {
     final muted = Color(isDark ? 0xFFA6A6AE : 0xFF5D5D66);
     final line = Color(isDark ? 0xFF2D2D32 : 0xFFE0E0DE);
     final fill = Color(isDark ? 0xFF232327 : 0xFFE9E9E7);
-    final onPrimary = _useDarkButtonText
-        ? Colors.black
-        : ColorUtility.getContrastingColor(primaryColor);
+    final onPrimary = ColorUtility.getContrastingColor(primaryColor);
 
     TextStyle text(double size, FontWeight weight, double height,
             [double spacing = 0, Color? color]) =>

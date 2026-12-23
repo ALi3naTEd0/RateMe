@@ -14,7 +14,6 @@ import '../../ui/widgets/page_layout.dart';
 import '../albums/details_page.dart';
 import '../albums/saved_album_page.dart';
 import '../collection/collection_album.dart';
-import '../notifications/global_notifications.dart';
 
 typedef AlbumSearch = Future<Map<String, dynamic>?> Function(
     String query, SearchPlatform platform);
@@ -42,7 +41,6 @@ class _SearchPageState extends State<SearchPage> {
   };
 
   final _controller = TextEditingController();
-  StreamSubscription<SearchPlatform>? _platformChanges;
   Timer? _debounce;
 
   SearchPlatform _service = SearchPlatform.itunes;
@@ -59,8 +57,6 @@ class _SearchPageState extends State<SearchPage> {
   void initState() {
     super.initState();
     widget.refresh.addListener(_loadSaved);
-    _platformChanges =
-        GlobalNotifications.onSearchPlatformChanged.listen(_useService);
     _loadService();
     _loadSaved();
   }
@@ -68,7 +64,6 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void dispose() {
     widget.refresh.removeListener(_loadSaved);
-    _platformChanges?.cancel();
     _debounce?.cancel();
     _controller.dispose();
     super.dispose();
@@ -290,7 +285,12 @@ class _SearchPageState extends State<SearchPage> {
                       _ServiceChip(
                         label: name,
                         selected: service == _service,
-                        onTap: () => _useService(service),
+                        onTap: () {
+                          _useService(service);
+                          // The next search starts where this one left off.
+                          DatabaseHelper.instance.saveSetting(
+                              'default_search_platform', '${service.index}');
+                        },
                       ),
                   ],
                 ),
