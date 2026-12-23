@@ -5,28 +5,30 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../core/models/album_model.dart';
+import '../../core/services/theme_service.dart';
+import '../../core/utils/color_utility.dart';
+
 class ShareWidget extends StatefulWidget {
   final Map<String, dynamic> album;
-  final List<dynamic>? tracks;
-  final Map<String, dynamic>? ratings;
+
+  /// Each with its rating inside its metadata.
+  final List<Track>? tracks;
   final double? averageRating;
   final String? title;
   final List<Map<String, dynamic>>? albums;
   final Color? selectedDominantColor;
-  final bool exportDarkTheme; // Add this parameter
-  final String? exportFileName; // Add this parameter (optional)
+  final bool exportDarkTheme;
 
   const ShareWidget({
     super.key,
     required this.album,
     this.tracks,
-    this.ratings,
     this.averageRating,
     this.title,
     this.albums,
     this.selectedDominantColor,
-    this.exportDarkTheme = true, // Default to dark
-    this.exportFileName,
+    this.exportDarkTheme = true,
   });
 
   @override
@@ -39,7 +41,8 @@ class ShareWidgetState extends State<ShareWidget> {
   Future<String?> saveAsImage() async {
     try {
       await Future.delayed(const Duration(milliseconds: 200));
-      final boundary = _boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary = _boundaryKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
       if (boundary == null) {
         throw Exception('Could not find boundary widget');
       }
@@ -51,8 +54,12 @@ class ShareWidgetState extends State<ShareWidget> {
       final pngBytes = byteData.buffer.asUint8List();
 
       // Use artist_album.png naming:
-      final artist = widget.album['artistName'] ?? widget.album['artist'] ?? 'UnknownArtist';
-      final albumName = widget.album['collectionName'] ?? widget.album['name'] ?? 'UnknownAlbum';
+      final artist = widget.album['artistName'] ??
+          widget.album['artist'] ??
+          'UnknownArtist';
+      final albumName = widget.album['collectionName'] ??
+          widget.album['name'] ??
+          'UnknownAlbum';
       String sanitize(String s) =>
           s.replaceAll(RegExp(r'[\\/:*?"<>|]'), '').replaceAll(' ', '_');
       final fileName = '${sanitize(artist)}_${sanitize(albumName)}.png';
@@ -89,194 +96,167 @@ class ShareWidgetState extends State<ShareWidget> {
     }
   }
 
-  String formatDuration(int millis) {
-    int seconds = (millis ~/ 1000) % 60;
-    int minutes = (millis ~/ 1000) ~/ 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  static String _duration(int millis) {
+    final seconds = (millis ~/ 1000) % 60;
+    return '${millis ~/ 60000}:${'$seconds'.padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
-    // Use the exportDarkTheme value to determine theme
-    final theme = widget.exportDarkTheme ? ThemeData.dark() : ThemeData.light();
+    // The picture has its own light or dark look, whatever the app is using.
+    final brightness =
+        widget.exportDarkTheme ? Brightness.dark : Brightness.light;
+    final color =
+        widget.selectedDominantColor ?? Theme.of(context).colorScheme.primary;
+    final surface =
+        ThemeService.themeFor(brightness, color).colorScheme.surface;
+    final accent = ColorUtility.readableOn(color, surface, 4.5);
+    final theme = ThemeService.themeFor(brightness, accent);
 
     return Theme(
       data: theme,
       child: RepaintBoundary(
         key: _boundaryKey,
-        child: Container(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              widget.albums != null ? _buildCollectionView() : _buildAlbumView(),
-            ],
-          ),
+        child: Material(
+          color: surface,
+          child: widget.albums != null ? _list(theme) : _album(theme, color),
         ),
       ),
     );
   }
 
-  Widget _buildCollectionView() {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color textColor = isDark ? Colors.white : Colors.black;
+  static Widget _cover(String? url, double size) => ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Image.network(
+          url ?? '',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Icon(Icons.album, size: size),
+        ),
+      );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (widget.title != null)
-          Text(
-            widget.title!,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: textColor),
-          ),
-        const Divider(),
-        if (widget.albums != null)
-          ...widget.albums!.map((album) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                child: Row(
-                  children: [
-                    Image.network(
-                      album['artworkUrl100'] ?? '',
-                      width: 60,
-                      height: 60,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.album, size: 60),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            album['collectionName'] ?? 'Unknown Album',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-                          ),
-                          Text(album['artistName'] ?? 'Unknown Artist', style: TextStyle(color: textColor)),
-                          Text(
-                            'Rating: ${(album['averageRating'] ?? 0.0).toStringAsFixed(2)}',
-                            style: TextStyle(
-                              color: widget.selectedDominantColor ??
-                                  Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              )),
-      ],
-    );
-  }
+  Widget _list(ThemeData theme) {
+    final text = theme.textTheme;
 
-  Widget _buildAlbumView() {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color textColor = isDark ? Colors.white : Colors.black;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Album header
-        Row(
-          children: [
-            Image.network(
-              widget.album['artworkUrl100'] ?? '',
-              width: 100,
-              height: 100,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) =>
-                  const Icon(Icons.album, size: 100),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.title case final title?)
+            Text(title, style: text.headlineSmall),
+          const SizedBox(height: 8),
+          for (final album in widget.albums!)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
                 children: [
-                  Text(
-                    widget.album['collectionName'] ?? 'Unknown Album',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(color: textColor),
+                  _cover(album['artworkUrl100'], 60),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(album['collectionName'] ?? 'Unknown Album',
+                            style: text.titleMedium),
+                        Text(album['artistName'] ?? 'Unknown Artist',
+                            style: text.bodyMedium),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 12),
                   Text(
-                    widget.album['artistName'] ?? 'Unknown Artist',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(color: textColor),
-                  ),
-                  Text(
-                    'Rating: ${widget.averageRating?.toStringAsFixed(1) ?? 'N/A'}',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: widget.selectedDominantColor ??
-                              Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
+                    (album['averageRating'] ?? 0.0).toStringAsFixed(2),
+                    style: text.titleMedium
+                        ?.copyWith(color: theme.colorScheme.primary),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        const Divider(height: 32),
+        ],
+      ),
+    );
+  }
 
-        // Track list - use selectedDominantColor for rating colors
-        ...widget.tracks?.map((track) {
-              double rating = 0.0;
-              if (track.metadata != null && track.metadata.containsKey('rating')) {
-                var metaRating = track.metadata['rating'];
-                if (metaRating is num) {
-                  rating = metaRating.toDouble();
-                }
-              } else if (widget.ratings != null) {
-                String trackIdStr = track.id.toString();
-                var rawValue = widget.ratings![trackIdStr];
-                if (rawValue is num) {
-                  rating = rawValue.toDouble();
-                }
-              }
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
+  Widget _album(ThemeData theme, Color color) {
+    final text = theme.textTheme;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    // The same panel as on the page of the album.
+    final (:background, :ink) =
+        ColorUtility.panel(color, dim: widget.exportDarkTheme);
+
+    return Column(
+      children: [
+        Container(
+          color: background,
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              _cover(widget.album['artworkUrl100'], 112),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 30,
-                      child: Text(
-                        track.position.toString(),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        track.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: textColor),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 70,
-                      child: Text(
-                        formatDuration(track.durationMs),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: textColor),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 40,
-                      child: Text(
-                        rating.toStringAsFixed(0),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          color: widget.selectedDominantColor ??
-                              Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                    Text(widget.album['collectionName'] ?? 'Unknown Album',
+                        style: text.titleLarge?.copyWith(color: ink)),
+                    Text(widget.album['artistName'] ?? 'Unknown Artist',
+                        style: text.bodyLarge?.copyWith(color: ink)),
+                    const SizedBox(height: 8),
+                    Text(widget.averageRating?.toStringAsFixed(2) ?? '–',
+                        style: text.headlineMedium?.copyWith(color: ink)),
                   ],
                 ),
-              );
-            }) ??
-            [],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            children: [
+              for (final track in widget.tracks ?? const <Track>[])
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 30,
+                        child: Text('${track.position}',
+                            style: text.bodyMedium?.copyWith(color: muted)),
+                      ),
+                      Expanded(
+                        child: Text(track.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(_duration(track.durationMs),
+                          style: text.bodyMedium?.copyWith(color: muted)),
+                      SizedBox(
+                        width: 40,
+                        child: Text(
+                          _rating(track),
+                          textAlign: TextAlign.right,
+                          style: text.titleMedium
+                              ?.copyWith(color: theme.colorScheme.primary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  static String _rating(Track track) {
+    final rating = track.metadata['rating'];
+    return rating is num && rating > 0
+        ? rating.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')
+        : '–';
   }
 }

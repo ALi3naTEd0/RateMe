@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rateme/core/services/theme_service.dart';
+import 'package:rateme/database/database_helper.dart';
 import 'package:rateme/features/albums/details_page.dart';
 import 'package:rateme/features/albums/saved_album_page.dart';
+import 'package:rateme/ui/widgets/share_widget.dart';
 
 import 'helpers.dart';
 
@@ -79,6 +81,44 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
     });
   }
+
+  testWidgets('lists and shared images take the album color', (tester) async {
+    const yellow = Color(0xFFC3B41E);
+    await pumpPage(tester, desktop, const SizedBox());
+    await tester.runAsync(
+        () => DatabaseHelper.instance.saveDominantColor('1', '#c3b41e'));
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeService.darkTheme,
+        home: const SavedAlbumPage(albumId: '1')));
+    await settle(tester);
+    ColorScheme colorsAt(Finder finder) =>
+        Theme.of(tester.element(finder)).colorScheme;
+
+    await tester.tap(find.text('Add to list'));
+    await settle(tester);
+    expect(colorsAt(find.text('Done')).primary, yellow);
+    await tester.tap(find.text('Done'));
+    await settle(tester);
+
+    await tester.tap(find.byTooltip('Share as image'));
+    await settle(tester);
+    expect(colorsAt(find.text('Save image')).primary, yellow);
+    final image = find.byType(ShareWidget);
+    final header = find.descendant(
+        of: image,
+        matching: find.byWidgetPredicate(
+            (widget) => widget is Container && widget.color == yellow));
+    expect(header, findsOneWidget);
+
+    // The picture can be light while the app is dark.
+    final track = find.descendant(of: image, matching: find.text('Track 1'));
+    expect(colorsAt(track).brightness, Brightness.dark);
+    await tester.tap(find.text('Light'));
+    await settle(tester);
+    expect(colorsAt(track).brightness, Brightness.light);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 1));
+  });
 
   testWidgets('an album joins a new list and leaves it', (tester) async {
     await pumpPage(tester, phone, const SavedAlbumPage(albumId: '1'));

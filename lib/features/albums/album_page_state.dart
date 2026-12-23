@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/album_model.dart';
 import '../../core/services/logging.dart';
+import '../../core/services/theme_service.dart';
 import '../../core/services/user_data.dart';
 import '../../core/utils/color_utility.dart';
 import '../../core/utils/dominant_color.dart';
@@ -28,6 +29,10 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
 
   List<Color> _coverColors = [];
   Color? _chosenColor;
+
+  /// Inside the theme that takes its accent from the album, so that the
+  /// dialogs opened from here take it too.
+  final _tinted = GlobalKey();
 
   /// Changes are written one after another, in the order they were made.
   Future<void> _pending = Future.value();
@@ -139,7 +144,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
   }
 
   Future<void> _editNote() async {
-    final text = await showNoteDialog(context, note);
+    final text = await showNoteDialog(_tinted.currentContext!, note);
     if (text == null || text == note) return;
     if (text.trim().isNotEmpty) await ensureSaved();
     await UserData.saveAlbumNote(albumId, text);
@@ -158,7 +163,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
       );
 
   void _share() => showShareDialog(
-        context,
+        _tinted.currentContext!,
         (key, dark) => ShareWidget(
           key: key,
           album: album!.toJson(),
@@ -172,10 +177,8 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
                 metadata: {...track.metadata, 'rating': _ratingOf(track)},
               ),
           ],
-          ratings: ratings,
           averageRating: average,
-          selectedDominantColor: ColorUtility.readableOn(
-              _color, dark ? Colors.black : Colors.white, 4.5),
+          selectedDominantColor: _color,
           exportDarkTheme: dark,
         ),
       );
@@ -275,7 +278,10 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
     final album = this.album;
     final length = tracks.fold(0, (sum, track) => sum + track.durationMs);
 
-    return AlbumView(
+    final theme = Theme.of(context);
+
+    final view = AlbumView(
+      key: _tinted,
       color: _color,
       artworkUrl: album?.artworkUrl ?? '',
       title: album?.name ?? '',
@@ -308,7 +314,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
       hasNote: note.trim().isNotEmpty,
       onAddToList: () {
         if (album == null) return;
-        showAddToListDialog(context,
+        showAddToListDialog(_tinted.currentContext!,
             albumId: albumId, ensureSaved: ensureSaved);
       },
       onNote: album == null ? () {} : _editNote,
@@ -330,7 +336,12 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
       links: album == null || loading ? null : _links(album),
       footer: note.trim().isEmpty ? null : _note(),
     );
+    return Theme(data: _tint(theme), child: view);
   }
+
+  /// The app theme with the colour of the album as its accent.
+  ThemeData _tint(ThemeData theme) => ThemeService.themeFor(theme.brightness,
+      ColorUtility.readableOn(_color, theme.colorScheme.surface, 3));
 
   TextStyle? get _muted => Theme.of(context)
       .textTheme

@@ -50,12 +50,12 @@ class ThemeService extends ChangeNotifier {
   // Override getter methods to track when theme is requested
   static ThemeData get lightTheme {
     // Remove noisy logging here
-    return _buildThemeData(Brightness.light, _primaryColor);
+    return themeFor(Brightness.light, _primaryColor);
   }
 
   static ThemeData get darkTheme {
     // Remove noisy logging here
-    return _buildThemeData(Brightness.dark, _primaryColor);
+    return themeFor(Brightness.dark, _primaryColor);
   }
 
   /// Initialize the theme service by loading saved settings
@@ -673,7 +673,8 @@ class ThemeService extends ChangeNotifier {
   ///
   /// The app itself stays neutral so the album covers provide the colour. The
   /// user's primary colour is only an accent for buttons and switches.
-  static ThemeData _buildThemeData(Brightness brightness, Color primaryColor) {
+  /// The look of the app with [primaryColor] as its accent.
+  static ThemeData themeFor(Brightness brightness, Color primaryColor) {
     final isDark = brightness == Brightness.dark;
 
     final background = Color(isDark ? 0xFF131315 : 0xFFF7F7F6);
