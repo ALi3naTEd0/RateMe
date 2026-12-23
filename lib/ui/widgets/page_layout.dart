@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// From this window width on the app uses its computer layout.
-const double desktopBreakpoint = 800;
+/// From this window width on the menu is at the side and the margins are wide.
+const double desktopBreakpoint = 600;
+
+/// From this window width on the side menu has room for its labels.
+const double fullMenuBreakpoint = 1100;
 
 bool isDesktopLayout(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= desktopBreakpoint;

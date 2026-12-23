@@ -60,21 +60,34 @@ class AlbumView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final desktop = isDesktopLayout(context);
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(context, constraints.maxWidth),
+      );
+
+  Widget _build(BuildContext context, double width) {
+    final layout = switch (width) {
+      >= 740 => _Layout.columns,
+      >= 520 => _Layout.beside,
+      _ => _Layout.stacked,
+    };
     final panel = ColorUtility.readableOn(color, Colors.white, 5.5);
     final accent = ColorUtility.readableOn(
         color, Theme.of(context).colorScheme.surface, 3);
 
-    final rows = SliverList.builder(
-      itemCount: tracks.length,
-      itemBuilder: (context, index) => _TrackRow(
-        track: tracks[index],
-        number: tracks[index].position > 0 ? tracks[index].position : index + 1,
-        rating: ratingOf(tracks[index]),
-        accent: accent,
-        wide: desktop,
-        onRate: (rating) => onRate(tracks[index], rating),
+    final rows = SliverLayoutBuilder(
+      builder: (context, constraints) => SliverList.builder(
+        itemCount: tracks.length,
+        itemBuilder: (context, index) => _TrackRow(
+          track: tracks[index],
+          number:
+              tracks[index].position > 0 ? tracks[index].position : index + 1,
+          rating: ratingOf(tracks[index]),
+          accent: accent,
+          // Below this the names need the whole line.
+          wide: constraints.crossAxisExtent >= 600,
+          onRate: (rating) => onRate(tracks[index], rating),
+        ),
       ),
     );
     final body = [
@@ -95,20 +108,19 @@ class AlbumView extends StatelessWidget {
       ),
     ];
 
-    if (desktop) {
+    if (layout == _Layout.columns) {
       return Scaffold(
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: ((MediaQuery.sizeOf(context).width - 216) / 3)
-                  .clamp(300, 420),
+              width: (width / 3).clamp(310, 420),
               child: _panel(
                 context,
                 panel,
                 SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(36, 24, 36, 36),
-                  child: _header(context, panel, desktop: true),
+                  padding: const EdgeInsets.fromLTRB(28, 24, 28, 36),
+                  child: _header(context, panel, layout),
                 ),
               ),
             ),
@@ -126,6 +138,7 @@ class AlbumView extends StatelessWidget {
         ),
       );
     }
+    final gutter = pageGutter(context);
     return Scaffold(
       body: CustomScrollView(slivers: [
         SliverToBoxAdapter(
@@ -135,15 +148,15 @@ class AlbumView extends StatelessWidget {
             SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: _header(context, panel, desktop: false),
+                padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 20),
+                child: _header(context, panel, layout),
               ),
             ),
           ),
         ),
         for (final sliver in body)
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: gutter),
             sliver: sliver,
           ),
       ]),
@@ -161,7 +174,8 @@ class AlbumView extends StatelessWidget {
         ),
       );
 
-  Widget _header(BuildContext context, Color panel, {required bool desktop}) {
+  Widget _header(BuildContext context, Color panel, _Layout layout) {
+    final roomy = layout != _Layout.stacked;
     final text = Theme.of(context).textTheme;
     const white = Colors.white;
     final soft = white.withValues(alpha: 0.86);
@@ -170,7 +184,7 @@ class AlbumView extends StatelessWidget {
       label: 'Your rating',
       value: average > 0 ? average.toStringAsFixed(2) : 'Not rated yet',
       excludeSemantics: true,
-      child: desktop
+      child: roomy
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -206,7 +220,7 @@ class AlbumView extends StatelessWidget {
       Semantics(
         header: true,
         child: Text(title,
-            style: (desktop ? text.headlineLarge : text.headlineMedium)
+            style: (roomy ? text.headlineLarge : text.headlineMedium)
                 ?.copyWith(color: white)),
       ),
       const SizedBox(height: 4),
@@ -221,7 +235,10 @@ class AlbumView extends StatelessWidget {
           child: FilledButton(
             onPressed: onAddToList,
             style: _button(white, panel),
-            child: const Text('Add to list', maxLines: 1),
+            child: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Add to list', maxLines: 1),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -282,7 +299,7 @@ class AlbumView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        if (desktop) ...[
+        if (layout == _Layout.columns) ...[
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 340),
             child: AlbumCover(url: artworkUrl),
@@ -291,7 +308,20 @@ class AlbumView extends StatelessWidget {
           ...details,
           const SizedBox(height: 24),
           rating,
-        ] else ...[
+        ] else if (layout == _Layout.beside)
+          Row(
+            children: [
+              AlbumCover(url: artworkUrl, size: 224),
+              const SizedBox(width: 28),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [...details, const SizedBox(height: 16), rating],
+                ),
+              ),
+            ],
+          )
+        else ...[
           LayoutBuilder(
             builder: (context, constraints) => Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -308,7 +338,7 @@ class AlbumView extends StatelessWidget {
           const SizedBox(height: 18),
           ...details,
         ],
-        SizedBox(height: desktop ? 24 : 18),
+        SizedBox(height: roomy ? 24 : 18),
         actions,
       ],
     );
@@ -318,8 +348,20 @@ class AlbumView extends StatelessWidget {
       FilledButton.styleFrom(
         backgroundColor: background,
         foregroundColor: foreground,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
       );
+}
+
+/// How the album and its tracks share the page.
+enum _Layout {
+  /// The album at the left, its tracks at the right.
+  columns,
+
+  /// Everything in one column, with the text beside the cover.
+  beside,
+
+  /// Everything in one column.
+  stacked,
 }
 
 class _TrackRow extends StatelessWidget {

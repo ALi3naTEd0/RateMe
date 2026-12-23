@@ -96,4 +96,19 @@ void main() {
     expect(await rows(tester, sql), isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  // Half of a screen, a third, and just around the changes of layout.
+  for (final width in <double>[1100, 1099, 950, 740, 739, 600, 520, 519]) {
+    testWidgets('an album has room for its texts at $width', (tester) async {
+      await pumpPage(
+          tester, Size(width, 900), const SavedAlbumPage(albumId: '1'));
+      expect(tester.getSize(find.text('Track 1')).width, greaterThan(50));
+      expect(tester.getSize(find.text('Track 1')).height, lessThan(30));
+      final slider = tester.getSize(find.byType(Slider).first);
+      expect(slider.width, greaterThanOrEqualTo(200));
+      expect(tester.takeException(), isNull);
+      // Lets the time limits of the network requests run out.
+      await tester.pump(const Duration(minutes: 1));
+    });
+  }
 }

@@ -21,7 +21,8 @@ class HomeDestination {
 }
 
 /// The frame around the whole app: a menu that is always in the same place,
-/// at the bottom on phones and at the left on computers.
+/// at the bottom on phones and at the left on computers, where it shrinks to
+/// its icons when the window is narrow.
 ///
 /// Every section keeps its own history, so an album opens inside the section
 /// it was reached from and the menu never disappears.
@@ -122,6 +123,7 @@ class HomeShellState extends State<HomeShell> {
           children: [
             if (desktop)
               _Sidebar(
+                compact: MediaQuery.sizeOf(context).width < fullMenuBreakpoint,
                 destinations: widget.destinations,
                 selected: _settingsOpen ? null : _index,
                 onSelect: select,
@@ -186,12 +188,14 @@ class _RootObserver extends NavigatorObserver {
 }
 
 class _Sidebar extends StatelessWidget {
+  final bool compact;
   final List<HomeDestination> destinations;
   final int? selected;
   final ValueChanged<int> onSelect;
   final VoidCallback onSettings;
 
   const _Sidebar({
+    required this.compact,
     required this.destinations,
     required this.selected,
     required this.onSelect,
@@ -200,8 +204,8 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 216,
-        padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
+        width: compact ? 77 : 216,
+        padding: EdgeInsets.fromLTRB(16, compact ? 20 : 28, 16, 20),
         decoration: BoxDecoration(
           border: Border(right: Divider.createBorderSide(context)),
         ),
@@ -209,14 +213,17 @@ class _Sidebar extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text('Rate Me!',
-                    style: Theme.of(context).textTheme.headlineSmall),
-              ),
-              const SizedBox(height: 24),
+              if (!compact) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('Rate Me!',
+                      style: Theme.of(context).textTheme.headlineSmall),
+                ),
+                const SizedBox(height: 24),
+              ],
               for (final (i, destination) in destinations.indexed)
                 _SidebarItem(
+                  compact: compact,
                   label: destination.label,
                   icon: destination.icon,
                   selected: i == selected,
@@ -224,6 +231,7 @@ class _Sidebar extends StatelessWidget {
                 ),
               const Spacer(),
               _SidebarItem(
+                compact: compact,
                 label: 'Settings',
                 icon: Icons.tune,
                 selected: selected == null,
@@ -236,12 +244,14 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _SidebarItem extends StatelessWidget {
+  final bool compact;
   final String label;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
   const _SidebarItem({
+    required this.compact,
     required this.label,
     required this.icon,
     required this.selected,
@@ -255,7 +265,8 @@ class _SidebarItem extends StatelessWidget {
         ? theme.colorScheme.onSurface
         : theme.colorScheme.onSurfaceVariant;
 
-    return Semantics(
+    final item = Semantics(
+      label: compact ? label : null,
       selected: selected,
       button: true,
       child: Padding(
@@ -273,18 +284,20 @@ class _SidebarItem extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(icon, size: 20, color: color),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: color,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w500,
+                  if (!compact) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: color,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -292,5 +305,8 @@ class _SidebarItem extends StatelessWidget {
         ),
       ),
     );
+    return compact
+        ? Tooltip(message: label, excludeFromSemantics: true, child: item)
+        : item;
   }
 }

@@ -146,4 +146,23 @@ void main() {
     expect(find.text('3 albums'), findsOneWidget);
     await settle(tester);
   });
+
+  testWidgets('the menu follows the size of the window', (tester) async {
+    await pumpApp(tester, desktop);
+    expect(find.text('Rate Me!'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(950, 1000);
+    await settle(tester);
+    expect(find.text('Rate Me!'), findsNothing);
+    expect(find.text('Search'), findsNothing);
+    await tester.tap(find.byTooltip('Search'));
+    await settle(tester);
+    expect(find.text('Paste a link'), findsOneWidget);
+
+    tester.view.physicalSize = phone;
+    await settle(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Paste a link'), findsOneWidget, reason: 'same page');
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Fixed Menu:** Collection, Search and Lists are always one tap away, at the bottom on phones and at the left on computers.
+- **Fixed Menu:** Collection, Search and Lists are always one tap away, at the bottom on phones and at the left on computers, where it shrinks to icons in narrow windows.
 - **Find and Sort Your Albums:** The collection can be searched by name or artist and sorted by your own order, rating, artist, release date or recently rated.
 - **Undo:** Removing an album from a list can be undone.
 
