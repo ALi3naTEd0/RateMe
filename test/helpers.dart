@@ -57,11 +57,15 @@ Future<void> fill() async {
   await addAlbum('3', 'Mango', 'Alpha', ratings: [5]);
 }
 
-/// Database work needs real time, which widget tests stop by default.
+/// Database work needs real time, which widget tests stop by default. Queries
+/// are answered in order, so each round waits for the ones already sent, no
+/// matter how slow the computer is.
 Future<void> settle(WidgetTester tester) async {
-  for (var i = 0; i < 6; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(() async {
+      await (await DatabaseHelper.instance.database).rawQuery('SELECT 1');
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+    });
     await tester.pump(const Duration(milliseconds: 100));
   }
 }

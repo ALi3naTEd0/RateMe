@@ -82,6 +82,13 @@ android/app/*.jks
 !windows/flutter/generated_plugin_registrant.cc
 !windows/flutter/generated_plugin_registrant.h
 
+# Arch package build (makepkg)
+/src/
+/pkg/
+/flutter/
+/RateMe/
+*.pkg.tar*
+
 # Nix build output
 result
 result-*
