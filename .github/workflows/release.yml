@@ -26,6 +26,8 @@ on:
         options: 
           - release
           - draft
+          # Builds and tests everything without creating a release
+          - test
         default: 'draft'
   push:
     tags:
@@ -39,7 +41,7 @@ jobs:
     name: Test app
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -261,6 +263,7 @@ jobs:
     name: Create Release
     needs: [test, android-build, linux-build, windows-build, macos-build, flatpak-build, android-smoke, linux-smoke, windows-smoke, macos-smoke]
     if: |
+      inputs.release_type != 'test' &&
       !cancelled() && !failure() && needs.test.result == 'success' &&
       ((needs.android-build.result == 'success' && needs.android-smoke.result == 'success') ||
        (needs.android-build.result == 'skipped' && needs.android-smoke.result == 'skipped')) &&
@@ -276,7 +279,7 @@ jobs:
       version: ${{ steps.get_version.outputs.VERSION }}
       release_url: ${{ steps.set_release_url.outputs.url }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           
@@ -396,7 +399,7 @@ jobs:
           echo "Release type: ${{ github.event.inputs.release_type }}"
           echo "Version: ${{ needs.create-release.outputs.version }}"
           
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: main
