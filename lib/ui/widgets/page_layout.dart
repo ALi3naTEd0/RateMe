@@ -56,8 +56,14 @@ class PageHeader extends StatelessWidget {
 }
 
 /// Shows [message] at the bottom of the app.
-void showMessage(BuildContext context, String message) {
+void showMessage(BuildContext context, String message, {VoidCallback? onUndo}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(SnackBar(
+      content: Text(message),
+      persist: false,
+      action: onUndo == null
+          ? null
+          : SnackBarAction(label: 'Undo', onPressed: onUndo),
+    ));
 }

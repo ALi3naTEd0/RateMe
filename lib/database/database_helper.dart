@@ -984,34 +984,17 @@ class DatabaseHelper {
       Logging.severe(
           'Retrieved ${lists.length} custom lists (${stopwatch.elapsedMilliseconds}ms)');
 
-      // For each list, query its albums separately
-      List<Map<String, dynamic>> result = [];
-      for (final list in lists) {
-        final listId = list['id'] as String;
-        final listName = list['name'] as String;
-        final Map<String, dynamic> enhancedList =
-            Map<String, dynamic>.from(list);
-
-        // Query album-list relationships
-        final albumResults = await db.query(
-          'album_lists',
-          columns: ['album_id', 'position'],
-          where: 'list_id = ?',
-          whereArgs: [listId],
-          orderBy: 'position ASC',
-        );
-
-        // Extract album IDs while preserving order
-        final albumIds =
-            albumResults.map((row) => row['album_id'] as String).toList();
-        enhancedList['albumIds'] = albumIds;
-
-        // Enhance logging to show list contents
-        Logging.severe(
-            'Custom list "$listName" (id: $listId) has ${albumIds.length} albums: ${albumIds.take(5).join(", ")}${albumIds.length > 5 ? "..." : ""}');
-
-        result.add(enhancedList);
+      final albumIds = <String, List<String>>{};
+      for (final row in await db.query('album_lists',
+          columns: ['list_id', 'album_id'], orderBy: 'list_id, position')) {
+        albumIds
+            .putIfAbsent('${row['list_id']}', () => [])
+            .add('${row['album_id']}');
       }
+      final result = [
+        for (final list in lists)
+          {...list, 'albumIds': albumIds['${list['id']}'] ?? <String>[]},
+      ];
 
       stopwatch.stop();
       Logging.severe(

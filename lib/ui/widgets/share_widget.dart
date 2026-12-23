@@ -75,7 +75,9 @@ class ShareWidgetState extends State<ShareWidget> {
         }
       }
 
-      if (mounted && savedPath != null) {
+      // On Android this is only a temporary copy; what happens next is up
+      // to the person.
+      if (mounted && savedPath != null && !Platform.isAndroid) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Image saved to: $savedPath')),
         );

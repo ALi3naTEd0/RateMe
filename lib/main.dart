@@ -9,7 +9,7 @@ import 'core/services/theme_service.dart' as ts;
 import 'database/api_key_manager.dart';
 import 'database/database_helper.dart';
 import 'features/collection/collection_page.dart';
-import 'features/custom_lists/custom_lists_page.dart';
+import 'features/custom_lists/lists_page.dart';
 import 'features/home/home_shell.dart';
 import 'features/preload/preload_service.dart';
 import 'features/search/search_page.dart';
@@ -115,10 +115,10 @@ class _MyAppState extends State<MyApp> {
                 icon: Icons.search,
                 page: SearchPage(refresh: _refresh),
               ),
-              const HomeDestination(
+              HomeDestination(
                 label: 'Lists',
                 icon: Icons.format_list_bulleted,
-                page: CustomListsPage(),
+                page: ListsPage(refresh: _refresh),
               ),
             ],
             settingsBuilder: (_) => SettingsPage(

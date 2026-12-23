@@ -502,86 +502,28 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
       }
     }
 
-    // Update the _supportedPlatforms list safely
-    if (mounted) {
-      setState(() {
-        // Create a new list with all needed platforms
-        _supportedPlatforms.clear();
-        _supportedPlatforms.addAll(supportedPlatformsCopy);
-      });
-    }
+    // A copy, because the list may be in use while matches load
+    _supportedPlatforms
+      ..clear()
+      ..addAll(supportedPlatformsCopy);
 
-    // Log available platforms for debugging
-    Logging.severe('Available platforms: ${availablePlatforms.join(", ")}');
-    Logging.severe('Supported platforms: ${supportedPlatformsCopy.join(", ")}');
-    Logging.severe('Sorted platforms: ${sortedPlatforms.join(", ")}');
-
-    // Build UI with platforms
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Show all available platforms in our sorted order
-              ...sortedPlatforms.map((platform) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: _buildPlatformButton(platform),
-                );
-              }),
-            ],
-          ),
-
-          // Refresh button
-          Padding(
-            padding: const EdgeInsets.only(top: 4.0),
-            child: InkWell(
-              onTap: _isInitialLoading ? null : _refreshPlatformMatches,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.grey.shade800.withAlpha(128)
-                      : Colors.grey.shade200.withAlpha(179),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.refresh,
-                      size: 12,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Refresh matches',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.grey.shade300
-                            : Colors.grey.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final platform in sortedPlatforms) _buildPlatformButton(platform),
+        IconButton(
+          onPressed: _isInitialLoading ? null : _refreshPlatformMatches,
+          tooltip: 'Look for more links',
+          icon: const Icon(Icons.refresh, size: 20),
+        ),
+      ],
     );
   }
 
   /// Build skeleton loading buttons while waiting for platform matches
   Widget _buildSkeletonButtons() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (int i = 0; i < _supportedPlatforms.length; i++) ...[
           if (i > 0) const SizedBox(width: 6),
@@ -669,7 +611,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
       height: widget.buttonSize,
       child: iconPath.isNotEmpty
           ? Padding(
-              padding: const EdgeInsets.all(4.0),
+              padding: const EdgeInsets.all(8),
               child: normalizedPlatform == 'rateyourmusic'
                   ? Container(
                       decoration: BoxDecoration(
@@ -924,7 +866,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Platform matches refreshed'),
+            content: Text('Links updated.'),
             duration: Duration(seconds: 2),
           ),
         );
@@ -934,7 +876,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error refreshing platform matches: $e'),
+            content: Text('The links could not be updated.'),
             duration: const Duration(seconds: 3),
           ),
         );

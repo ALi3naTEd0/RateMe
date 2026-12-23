@@ -7,7 +7,14 @@ class AlbumCover extends StatelessWidget {
   /// Side in logical pixels. When null the cover fills the available width.
   final double? size;
 
-  const AlbumCover({super.key, required this.url, this.size});
+  final bool rounded;
+
+  const AlbumCover({
+    super.key,
+    required this.url,
+    this.size,
+    this.rounded = true,
+  });
 
   /// The services return small thumbnails; ask for one that looks sharp.
   static String sharpUrl(String url, double pixels) {
@@ -32,7 +39,7 @@ class AlbumCover extends StatelessWidget {
 
       return ExcludeSemantics(
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(rounded ? 6 : 0),
           child: SizedBox.square(
             dimension: side,
             child: url.isEmpty

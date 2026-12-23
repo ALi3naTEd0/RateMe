@@ -29,7 +29,18 @@ class CollectionAlbum {
   String get ratingLabel => rating?.toStringAsFixed(2) ?? '–';
 
   /// Loads the whole collection, in the user's own order, with one query.
-  static Future<List<CollectionAlbum>> loadAll() async {
+  static Future<List<CollectionAlbum>> loadAll() => _load(
+        'LEFT JOIN album_order o ON o.album_id = a.id',
+      );
+
+  /// Loads the albums of one list, in the order of the list.
+  static Future<List<CollectionAlbum>> loadList(String listId) => _load(
+        'JOIN album_lists o ON o.album_id = a.id AND o.list_id = ?',
+        [listId],
+      );
+
+  static Future<List<CollectionAlbum>> _load(String order,
+      [List<Object?>? arguments]) async {
     final db = await DatabaseHelper.instance.database;
     final rows = await db.rawQuery('''
       SELECT a.id, a.name, a.artist, a.artwork_url, a.release_date,
@@ -41,9 +52,9 @@ class CollectionAlbum {
                MAX(CASE WHEN rating > 0 THEN timestamp END) AS last_rated
         FROM ratings GROUP BY album_id
       ) r ON r.album_id = a.id
-      LEFT JOIN album_order o ON o.album_id = a.id
+      $order
       ORDER BY o.position IS NULL, o.position, a.rowid
-    ''');
+    ''', arguments);
     final covers = await _missingCovers();
 
     return [

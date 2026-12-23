@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
@@ -10,7 +11,17 @@ Future<List<Color>> getDominantColorsFromUrl(String url,
     final response = await http.get(Uri.parse(url));
     if (response.statusCode != 200) return [];
 
-    final bytes = response.bodyBytes;
+    // Reading the picture is slow, so it must not block the screen.
+    return await compute(
+        _dominantColors, (bytes: response.bodyBytes, colorCount: colorCount));
+  } catch (_) {
+    return [];
+  }
+}
+
+List<Color> _dominantColors(({Uint8List bytes, int colorCount}) input) {
+  final (:bytes, :colorCount) = input;
+  try {
     final image = img.decodeImage(bytes);
     if (image == null) return [];
 
@@ -98,7 +109,7 @@ Future<List<Color>> getDominantColorsFromUrl(String url,
 /// Check if two colors are too similar
 bool _colorsAreSimilar(Color c1, Color c2) {
   const threshold = 40; // Minimum difference
-  return (c1.r * 255.round() - c2.r * 255.round()).abs() < threshold &&
+  return ((c1.r - c2.r) * 255).abs() < threshold &&
       (c1.g * 255.round() - c2.g * 255.round()).abs() < threshold &&
       (c1.b * 255.round() - c2.b * 255.round()).abs() < threshold;
 }

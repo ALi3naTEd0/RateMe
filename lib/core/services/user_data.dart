@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart'; // Add this import for Sqflite
 import '../models/album_model.dart';
 import 'logging.dart';
-import '../../features/custom_lists/custom_lists_page.dart';
+import '../models/custom_list.dart';
 import '../../database/database_helper.dart';
 import '../../database/migration_utility.dart';
 

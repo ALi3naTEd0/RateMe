@@ -13,8 +13,7 @@ class DeezerMiddleware {
   /// Show a loading screen while fetching accurate album data,
   /// then navigate to the details page when complete
   static Future<void> showDetailPageWithPreload(
-      BuildContext context, Map<String, dynamic> album,
-      {Map<int, double>? initialRatings}) async {
+      BuildContext context, Map<String, dynamic> album) async {
     // Store mounted state before async operations
     final navigatorState = Navigator.of(context);
     final dialogNavigator = Navigator.of(context, rootNavigator: true);
@@ -42,7 +41,6 @@ class DeezerMiddleware {
           MaterialPageRoute(
             builder: (context) => DetailsPage(
               album: enhancedAlbum,
-              initialRatings: initialRatings,
             ),
           ),
         );
@@ -59,7 +57,6 @@ class DeezerMiddleware {
           MaterialPageRoute(
             builder: (context) => DetailsPage(
               album: album,
-              initialRatings: initialRatings,
             ),
           ),
         );

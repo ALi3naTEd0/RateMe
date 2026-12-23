@@ -392,6 +392,24 @@ class Album {
     );
   }
 
+  Album copyWith({
+    String? name,
+    String? artworkUrl,
+    DateTime? releaseDate,
+    List<Track>? tracks,
+  }) =>
+      Album(
+        id: id,
+        name: name ?? this.name,
+        artist: artist,
+        artworkUrl: artworkUrl ?? this.artworkUrl,
+        url: url,
+        platform: platform,
+        releaseDate: releaseDate ?? this.releaseDate,
+        metadata: metadata,
+        tracks: tracks ?? this.tracks,
+      );
+
   // Convert to JSON
   Map<String, dynamic> toJson() {
     return {
