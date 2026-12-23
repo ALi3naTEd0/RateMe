@@ -6,6 +6,7 @@ import 'platform_service_base.dart';
 import '../core/api/api_keys.dart';
 import '../core/services/logging.dart';
 import '../core/services/search_service.dart';
+import '../core/services/service_failure.dart';
 
 class SpotifyService extends PlatformServiceBase {
   // Token storage keys
@@ -16,6 +17,10 @@ class SpotifyService extends PlatformServiceBase {
   static const String _tokenEndpoint = 'https://accounts.spotify.com/api/token';
   static const String _searchEndpoint = 'https://api.spotify.com/v1/search';
 
+  /// The access Spotify last refused to search with. It is not tried again;
+  /// a new one comes within the hour, or at once with other keys.
+  static String? _refusedToken;
+
   @override
   String get platformId => 'spotify';
 
@@ -25,6 +30,7 @@ class SpotifyService extends PlatformServiceBase {
   /// Find a specific album URL
   @override
   Future<String?> findAlbumUrl(String artist, String albumName) async {
+    String? token;
     try {
       Logging.severe(
           'SpotifyService: Finding album URL for "$artist - $albumName"');
@@ -34,11 +40,12 @@ class SpotifyService extends PlatformServiceBase {
       Logging.severe(
           'SpotifyService: Using cleaned album name: "$cleanedAlbum"');
 
-      final token = await _getAccessToken();
+      token = await _getAccessToken();
       if (token == null) {
         Logging.severe('Could not get Spotify access token');
         return null;
       }
+      if (token == _refusedToken) return null;
 
       // Build search query - try first with exact artist and album
       String query =
@@ -64,6 +71,13 @@ class SpotifyService extends PlatformServiceBase {
       }
 
       return url;
+    } on ServiceFailure catch (failure) {
+      Logging.severe('Spotify did not search: $failure');
+      if (failure.kind == FailureKind.needsPremium ||
+          failure.kind == FailureKind.rejected) {
+        _refusedToken = token;
+      }
+      return null;
     } catch (e, stack) {
       Logging.severe('Error finding Spotify album URL', e, stack);
       return null;
@@ -82,11 +96,7 @@ class SpotifyService extends PlatformServiceBase {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-    if (response.statusCode != 200) {
-      Logging.severe(
-          'Spotify API error: ${response.statusCode} ${response.body}');
-      return null;
-    }
+    ServiceFailure.check('Spotify', response);
 
     final data = jsonDecode(response.body);
     if (!data.containsKey('albums') || !data['albums'].containsKey('items')) {

@@ -522,6 +522,12 @@ class DiscogsService extends PlatformServiceBase {
               data['artist'].toString().replaceAll(RegExp(r'\s*\(\d+\)$'), '');
         }
 
+        // The name printed on this release, when the artist used another one.
+        final creditedArtist = [
+          for (final artist in data['artists'] as List? ?? const [])
+            '${artist['anv'] ?? ''}'.isEmpty ? artist['name'] : artist['anv'],
+        ].join(', ');
+
         // Extract album title
         final albumTitle = data['title'] ?? 'Unknown Album';
 
@@ -579,6 +585,7 @@ class DiscogsService extends PlatformServiceBase {
           'collectionName': albumTitle,
           'artist': artistName,
           'artistName': artistName,
+          'creditedArtist': creditedArtist,
           'artworkUrl': artworkUrl,
           'artworkUrl100': artworkUrl,
           'releaseDate': data['released'] ??

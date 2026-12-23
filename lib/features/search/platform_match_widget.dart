@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -328,11 +329,14 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
           final albumDetails = await service.fetchAlbumDetails(url);
 
           if (albumDetails != null) {
-            final matchScore = SearchService.calculateMatchScore(
-                cleanedArtist,
-                albumName,
-                albumDetails['artistName'] ?? '',
-                albumDetails['collectionName'] ?? '');
+            // An artist may have signed this album with another name.
+            final matchScore = [
+              albumDetails['artistName'] ?? '',
+              if (albumDetails['creditedArtist'] case final String name) name,
+            ]
+                .map((name) => SearchService.calculateMatchScore(cleanedArtist,
+                    albumName, name, albumDetails['collectionName'] ?? ''))
+                .reduce(max);
 
             // Use different thresholds for different platforms
             double threshold = platform == 'deezer' ? 0.7 : 0.5;

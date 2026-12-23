@@ -8,6 +8,9 @@ import 'package:rateme/core/api/api_keys.dart';
 import 'package:rateme/core/services/logging.dart';
 import 'package:rateme/core/services/search_service.dart';
 import 'package:rateme/core/services/service_failure.dart';
+import 'package:rateme/database/api_key_manager.dart';
+import 'package:rateme/platforms/discogs_service.dart';
+import 'package:rateme/platforms/spotify_service.dart';
 
 import 'helpers.dart';
 
@@ -125,6 +128,49 @@ void main() {
           200);
     }, () => search(SearchPlatform.spotify)) as Map;
     expect(answer['results'].single['name'], 'A Promise');
+  });
+
+  test('a refused Spotify is asked again only with a new access', () async {
+    await fill();
+    await ApiKeys.saveSpotifyKeys('id', 'secret');
+    var searches = 0;
+    Future<void> openAlbum(String token) => http.runWithClient(
+          () => SpotifyService().findAlbumUrl('Xiu Xiu', 'A Promise'),
+          () => MockClient((request) async {
+            if (request.url.path == '/api/token') {
+              return http.Response(
+                  '{"access_token": "$token", "expires_in": 3600}', 200);
+            }
+            searches++;
+            return _refuse(request);
+          }),
+        );
+    await openAlbum('first');
+    await openAlbum('first');
+    expect(searches, 1);
+
+    await ApiKeys.saveSpotifyKeys('other', 'keys');
+    await openAlbum('second');
+    expect(searches, 2);
+  });
+
+  test('Discogs tells the name an artist used on the album', () async {
+    await fill();
+    await ApiKeyManager.instance.initialize();
+    await ApiKeyManager.instance.saveApiKey('discogs', 'key', 'secret');
+    final album = await _withService(
+        (_) => http.Response(
+            jsonEncode({
+              'title': 'Ugly Side Of Love',
+              'artists': [
+                {'name': 'Malakai (2)', 'anv': 'Malachai'}
+              ],
+            }),
+            200),
+        () => DiscogsService()
+            .fetchAlbumDetails('https://www.discogs.com/release/2414354'));
+    expect(album?['artistName'], 'Malakai');
+    expect(album?['creditedArtist'], 'Malachai');
   });
 
   test('other failures are told apart', () async {

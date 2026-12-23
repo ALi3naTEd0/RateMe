@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import '../../core/models/album_model.dart';
 import '../../database/database_helper.dart';
@@ -78,9 +79,14 @@ class PlatformMatchCleaner {
                     matchArtist.replaceAll(RegExp(r'\s*\(\d+\)\s*$'), '');
 
                 // Calculate similarity
-                final artistScore = _calculateStringSimilarity(
-                    _normalizeForComparison(cleanedArtist),
-                    _normalizeForComparison(cleanedMatchArtist));
+                final artistScore = [
+                  cleanedMatchArtist,
+                  if (details['creditedArtist'] case final String name) name,
+                ]
+                    .map((name) => _calculateStringSimilarity(
+                        _normalizeForComparison(cleanedArtist),
+                        _normalizeForComparison(name)))
+                    .reduce(max);
 
                 final albumScore = _calculateStringSimilarity(
                     _normalizeForComparison(albumDetails.name),
