@@ -298,7 +298,6 @@ This Flutter project follows a clean architecture pattern with clear separation 
 │   ├── cleanup_utility.dart        # Database maintenance
 │   ├── database_helper.dart        # SQLite abstraction
 │   ├── data_migration_service.dart # Data migration utilities
-│   ├── json_fixer.dart            # JSON repair tools
 │   ├── migration_utility.dart      # Schema migration
 │   ├── preferences_migration.dart  # Settings migration
 │   ├── search_history_db.dart      # Search history storage
@@ -308,11 +307,16 @@ This Flutter project follows a clean architecture pattern with clear separation 
 │   ├── albums/
 │   │   ├── details_page.dart       # Album details screen
 │   │   ├── saved_album_page.dart   # Saved album view
-│   │   └── saved_ratings_page.dart # Album collection view
+│   │   ├── album_page_state.dart   # What both album pages share
+│   │   └── widgets/                # Album layout and dialogs
+│   ├── collection/
+│   │   ├── collection_album.dart   # Albums with their rating
+│   │   └── collection_page.dart    # Album collection view
 │   ├── custom_lists/
-│   │   └── custom_lists_page.dart  # Custom collection management
-│   ├── notifications/
-│   │   └── global_notifications.dart # App-wide messaging
+│   │   ├── lists_page.dart         # All lists
+│   │   └── list_page.dart          # One list
+│   ├── home/
+│   │   └── home_shell.dart         # Fixed menu and sections
 │   ├── platforms/
 │   │   ├── model_mapping_service.dart # Platform data normalization
 │   │   ├── platform_data_analyzer.dart # Platform data analysis
@@ -321,10 +325,12 @@ This Flutter project follows a clean architecture pattern with clear separation 
 │   ├── preload/
 │   │   └── preload_service.dart    # Resource preloading
 │   ├── search/
+│   │   ├── search_page.dart        # Album search
 │   │   └── platform_match_widget.dart # Cross-platform matching UI
 │   └── settings/
 │       ├── migration_util.dart      # Settings migration utility
 │       ├── settings_page.dart       # App settings UI
+│       ├── advanced_settings_page.dart # Repair tools
 │       └── settings_service.dart    # Settings management
 │
 ├── navigation/                      # Navigation layer
@@ -346,7 +352,8 @@ This Flutter project follows a clean architecture pattern with clear separation 
 │   ├── themes/
 │   │   └── color_reset_utility.dart # Theme color management
 │   └── widgets/
-│       ├── footer.dart              # App footer with version info
+│       ├── album_cover.dart         # Cover image
+│       ├── page_layout.dart         # Page header and margins
 │       ├── platform_match_cleaner.dart # Platform match fixing UI
 │       ├── share_widget.dart        # Rating sharing functionality
 │       └── skeleton_loading.dart    # Loading UI placeholders
@@ -369,8 +376,7 @@ The clean architecture provides several key advantages:
 1. **Core Application**
    - **Main**: Entry point and root widget handling theme state
    - **ThemeService**: Centralized theme management with reactive updates
-   - **GlobalNotifications**: App-wide messaging system
-   - **Footer**: Consistent layout component with version info and links
+   - **HomeShell**: Fixed menu; every section keeps its own history
    - **NavigationUtil**: Page navigation and route handling utility
 
 2. **Data Models**
@@ -383,8 +389,8 @@ The clean architecture provides several key advantages:
    - **SearchPage**: Album search interface with platform integration
    - **DetailsPage**: Album details and rating interface
    - **SavedAlbumPage**: Individual saved album view and editing
-   - **SavedRatingsPage**: Album list management and ratings display
-   - **CustomListsPage**: Custom collections management
+   - **CollectionPage**: Saved albums, with search and sorting
+   - **ListsPage**: Custom lists management
    - **SettingsPage**: Application configuration and preferences
 
 4. **UI Components**
