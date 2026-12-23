@@ -36,6 +36,8 @@ class ShareWidget extends StatefulWidget {
 }
 
 class ShareWidgetState extends State<ShareWidget> {
+  static const double imageWidth = 420;
+
   final GlobalKey _boundaryKey = GlobalKey();
 
   Future<String?> saveAsImage() async {
@@ -115,11 +117,19 @@ class ShareWidgetState extends State<ShareWidget> {
 
     return Theme(
       data: theme,
-      child: RepaintBoundary(
-        key: _boundaryKey,
-        child: Material(
-          color: surface,
-          child: widget.albums != null ? _list(theme) : _album(theme, color),
+      // The picture is the same on every screen; only its preview shrinks.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: RepaintBoundary(
+          key: _boundaryKey,
+          child: SizedBox(
+            width: imageWidth,
+            child: Material(
+              color: surface,
+              child:
+                  widget.albums != null ? _list(theme) : _album(theme, color),
+            ),
+          ),
         ),
       ),
     );

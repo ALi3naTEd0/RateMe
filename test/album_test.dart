@@ -120,6 +120,20 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
+  testWidgets('shared images do not depend on the screen', (tester) async {
+    for (final size in [const Size(320, 640), desktop]) {
+      await pumpPage(tester, size, const SavedAlbumPage(albumId: '1'));
+      await tester.tap(find.byTooltip('Share as image'));
+      await settle(tester);
+      final picture = find.descendant(
+          of: find.byType(ShareWidget), matching: find.byType(RepaintBoundary));
+      expect(tester.getSize(picture.first).width, ShareWidgetState.imageWidth);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    }
+  });
+
   testWidgets('an album joins a new list and leaves it', (tester) async {
     await pumpPage(tester, phone, const SavedAlbumPage(albumId: '1'));
     await tester.tap(find.text('Add to list'));
