@@ -11,7 +11,6 @@ import '../../core/api/api_keys.dart';
 import '../../core/services/logging.dart';
 import '../../core/services/theme_service.dart';
 import '../../core/services/user_data.dart';
-import '../../core/utils/color_utility.dart';
 import '../../core/utils/update_checker.dart';
 import '../../core/utils/version_info.dart';
 import '../../database/backup_converter.dart';
@@ -284,8 +283,10 @@ class _ColorDialogState extends State<_ColorDialog> {
   bool _typed = false;
   late final _code = TextEditingController(text: _hex(_color));
 
-  static String _hex(Color color) =>
-      ColorUtility.colorToHex(color).substring(3).toUpperCase();
+  static String _hex(Color color) => (color.toARGB32() & 0xFFFFFF)
+      .toRadixString(16)
+      .padLeft(6, '0')
+      .toUpperCase();
 
   @override
   void dispose() {

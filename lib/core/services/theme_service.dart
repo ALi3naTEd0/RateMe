@@ -834,6 +834,12 @@ class ThemeService extends ChangeNotifier {
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(controlShape),
+          side: WidgetStatePropertyAll(BorderSide(color: line)),
+        ),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: ink,

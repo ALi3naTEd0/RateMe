@@ -114,6 +114,7 @@ class AlbumView extends StatelessWidget {
             ),
             Expanded(
               child: CustomScrollView(slivers: [
+                const SliverPadding(padding: EdgeInsets.only(top: 16)),
                 for (final sliver in body)
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 40),
@@ -349,10 +350,11 @@ class _TrackRow extends StatelessWidget {
     final text = theme.textTheme;
     final muted =
         text.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    // Ratings are whole numbers, but older or imported ones may not be.
+    // Ratings are whole numbers, but older ones may be stored as 6.999… and
+    // imported ones may have a decimal.
     final score = rating <= 0
         ? '–'
-        : rating.toStringAsFixed(rating == rating.roundToDouble() ? 0 : 1);
+        : rating.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
 
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
@@ -374,7 +376,7 @@ class _TrackRow extends StatelessWidget {
         semanticFormatterCallback: (value) => value == 0
             ? '${track.name}, not rated'
             : '${track.name}, ${value.round()} out of 10',
-        onChanged: onRate,
+        onChanged: (value) => onRate(value.roundToDouble()),
       ),
     );
     final name = Text(

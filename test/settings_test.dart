@@ -37,6 +37,10 @@ void main() {
       await tester.tap(find.text('Save'));
       await settle(tester);
       expect(ThemeService.primaryColor, const Color(0xFF2A6F4D));
+      await open(tester, 'Accent color');
+      expect(find.text('2A6F4D'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Spotify'));
       await tester.tap(find.text('Spotify'));
