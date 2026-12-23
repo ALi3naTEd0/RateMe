@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-enum FailureKind { noKeys, rejected, busy, offline, unavailable }
+enum FailureKind { noKeys, needsPremium, rejected, busy, offline, unavailable }
 
 /// Why a music service could not answer, in words for the user.
 class ServiceFailure implements Exception {
@@ -29,14 +29,17 @@ class ServiceFailure implements Exception {
   /// Throws unless [response] is a good answer.
   static void check(String service, http.Response response) {
     if (response.statusCode == 200) return;
+    final reason = _reason(response.body);
     throw ServiceFailure(
       service,
       switch (response.statusCode) {
+        403 when (reason ?? '').toLowerCase().contains('premium') =>
+          FailureKind.needsPremium,
         401 || 403 => FailureKind.rejected,
         429 => FailureKind.busy,
         _ => FailureKind.unavailable,
       },
-      _reason(response.body),
+      reason,
     );
   }
 
@@ -64,6 +67,9 @@ class ServiceFailure implements Exception {
 
   String get message => switch (kind) {
         FailureKind.noKeys => '$service needs your own keys to search.',
+        FailureKind.needsPremium =>
+          '$service only lets Premium accounts search from other apps. You can '
+              'still paste a link to an album, or use another service.',
         FailureKind.rejected => detail == null
             ? '$service rejected your keys.'
             : '$service rejected your keys. Its answer: “$detail”',

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math'
     as math; // Keep this import as it's used in calculateMatchScore
+import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart'; // Add import for DateFormat
 import 'logging.dart';
@@ -321,7 +322,7 @@ class SearchService {
           query.toLowerCase().contains('itunes.apple.com')) {
         Logging.severe('Detected Apple Music/iTunes album URL: $query');
         // Extract the album ID from the URL
-        final regExp = RegExp(r'/album/[^/]+/(\d+)');
+        final regExp = RegExp(r'/album/(?:[^/]+/)?(\d+)');
         final match = regExp.firstMatch(query);
         if (match != null && match.groupCount >= 1) {
           final albumId = match.group(1);
@@ -570,77 +571,19 @@ class SearchService {
         if (match != null && match.groupCount >= 1) {
           final albumId = match.group(1);
           Logging.severe('Extracted Spotify album ID from URL: $albumId');
-          // Get access token
-          final accessToken = await _getSpotifyAccessToken();
-          // Use the Spotify API to get album details
-          final albumUrl =
-              Uri.parse('https://api.spotify.com/v1/albums/$albumId');
-          final albumResponse = await http
-              .get(albumUrl, headers: {'Authorization': 'Bearer $accessToken'});
-          ServiceFailure.check('Spotify', albumResponse);
-          {
-            final albumData = jsonDecode(albumResponse.body);
-
-            // CRITICAL FIX: Add debugging for direct URL album fetching
-            Logging.severe('=== SPOTIFY DIRECT URL FETCH DEBUG ===');
-            Logging.severe(
-                'Album: ${albumData['name']} by ${albumData['artists'][0]['name']}');
-            Logging.severe(
-                'Total tracks: ${albumData['tracks']['items'].length}');
-
-            // Debug first few tracks
-            for (int i = 0;
-                i < albumData['tracks']['items'].length && i < 5;
-                i++) {
-              final track = albumData['tracks']['items'][i];
-              Logging.severe(
-                  'Direct URL Track $i: "${track['name']}" - disc_number: ${track['disc_number']}, track_number: ${track['track_number']}');
+          try {
+            return await _fetchSpotifyAlbum(albumId!);
+          } catch (e) {
+            Logging.severe('Spotify did not give the album of the link: $e');
+            Map<String, dynamic>? found;
+            try {
+              found = await _findSpotifyAlbumElsewhere(albumId!);
+            } catch (e) {
+              Logging.severe('The page of the album did not help: $e');
             }
-
-            // Format as a single result with complete information
-            final album = {
-              'id': albumData['id'],
-              'collectionId': albumData['id'],
-              'name': albumData['name'],
-              'collectionName': albumData['name'],
-              'artist': albumData['artists'][0]['name'],
-              'artistName': albumData['artists'][0]['name'],
-              'artworkUrl': albumData['images'][0]['url'],
-              'artworkUrl100': albumData['images'].length > 1
-                  ? albumData['images'][1]['url']
-                  : albumData['images'][0]['url'],
-              'url': albumData['external_urls']['spotify'],
-              'platform': 'spotify',
-              'releaseDate': albumData['release_date'],
-              'tracks': albumData['tracks']['items']
-                  .map<Map<String, dynamic>>((track) {
-                return {
-                  'trackId': track['id'],
-                  'trackName': track['name'],
-                  'trackNumber': track['track_number'],
-                  'trackTimeMillis': track['duration_ms'],
-                  'artistName': track['artists'][0]['name'],
-                  // CRITICAL FIX: Include disc_number for direct URL fetches too
-                  'disc_number': track['disc_number'] ?? 1,
-                  'disk_number': track['disc_number'] ?? 1,
-                  'discNumber': track['disc_number'] ?? 1,
-                };
-              }).toList(),
-            };
-
-            Logging.severe('=== DIRECT URL PROCESSED TRACKS DEBUG ===');
-            for (int i = 0; i < album['tracks'].length && i < 5; i++) {
-              final track = album['tracks'][i];
-              Logging.severe(
-                  'Direct URL Processed Track $i: "${track['trackName']}" - disc_number: ${track['disc_number']}');
-            }
-
-            // Return only this single album with full track information
-            Logging.severe(
-                'Found exact Spotify album from URL with ${album['tracks'].length} tracks: ${album['collectionName']}');
-            return {
-              'results': [album]
-            };
+            // What the person can solve is what Spotify itself said.
+            if (found == null) rethrow;
+            return found;
           }
         }
       }
@@ -679,6 +622,134 @@ class SearchService {
       if (throwOnFailure) throw ServiceFailure.from('Spotify', e);
       return null;
     }
+  }
+
+  /// The album with this Spotify id, with its tracks.
+  static Future<Map<String, dynamic>> _fetchSpotifyAlbum(String albumId) async {
+    // Get access token
+    final accessToken = await _getSpotifyAccessToken();
+    // Use the Spotify API to get album details
+    final albumUrl = Uri.parse('https://api.spotify.com/v1/albums/$albumId');
+    final albumResponse = await http.get(
+      albumUrl,
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    ServiceFailure.check('Spotify', albumResponse);
+    final albumData = jsonDecode(albumResponse.body);
+
+    // CRITICAL FIX: Add debugging for direct URL album fetching
+    Logging.severe('=== SPOTIFY DIRECT URL FETCH DEBUG ===');
+    Logging.severe(
+      'Album: ${albumData['name']} by ${albumData['artists'][0]['name']}',
+    );
+    Logging.severe('Total tracks: ${albumData['tracks']['items'].length}');
+
+    // Debug first few tracks
+    for (int i = 0; i < albumData['tracks']['items'].length && i < 5; i++) {
+      final track = albumData['tracks']['items'][i];
+      Logging.severe(
+        'Direct URL Track $i: "${track['name']}" - disc_number: ${track['disc_number']}, track_number: ${track['track_number']}',
+      );
+    }
+
+    // Format as a single result with complete information
+    final album = {
+      'id': albumData['id'],
+      'collectionId': albumData['id'],
+      'name': albumData['name'],
+      'collectionName': albumData['name'],
+      'artist': albumData['artists'][0]['name'],
+      'artistName': albumData['artists'][0]['name'],
+      'artworkUrl': albumData['images'][0]['url'],
+      'artworkUrl100': albumData['images'].length > 1
+          ? albumData['images'][1]['url']
+          : albumData['images'][0]['url'],
+      'url': albumData['external_urls']['spotify'],
+      'platform': 'spotify',
+      'releaseDate': albumData['release_date'],
+      'tracks': albumData['tracks']['items'].map<Map<String, dynamic>>((track) {
+        return {
+          'trackId': track['id'],
+          'trackName': track['name'],
+          'trackNumber': track['track_number'],
+          'trackTimeMillis': track['duration_ms'],
+          'artistName': track['artists'][0]['name'],
+          // CRITICAL FIX: Include disc_number for direct URL fetches too
+          'disc_number': track['disc_number'] ?? 1,
+          'disk_number': track['disc_number'] ?? 1,
+          'discNumber': track['disc_number'] ?? 1,
+        };
+      }).toList(),
+    };
+
+    Logging.severe('=== DIRECT URL PROCESSED TRACKS DEBUG ===');
+    for (int i = 0; i < album['tracks'].length && i < 5; i++) {
+      final track = album['tracks'][i];
+      Logging.severe(
+        'Direct URL Processed Track $i: "${track['trackName']}" - disc_number: ${track['disc_number']}',
+      );
+    }
+
+    // Return only this single album with full track information
+    Logging.severe(
+      'Found exact Spotify album from URL with ${album['tracks'].length} tracks: ${album['collectionName']}',
+    );
+    return {
+      'results': [album],
+    };
+  }
+
+  /// Finds in other services the album of a Spotify link. The public page of
+  /// the album says enough for that, and it needs no keys.
+  static Future<Map<String, dynamic>?> _findSpotifyAlbumElsewhere(
+      String albumId) async {
+    final link = 'https://open.spotify.com/album/$albumId';
+    final (card, page) = await (
+      http.get(Uri.https('open.spotify.com', '/oembed', {'url': link})),
+      http.get(Uri.parse(link), headers: {'Accept-Language': 'en'}),
+    ).wait;
+    ServiceFailure.check('Spotify', card);
+    ServiceFailure.check('Spotify', page);
+    final title = jsonDecode(utf8.decode(card.bodyBytes))['title'] as String;
+    // Reads like "Pitbull · Album · 2012 · 18 songs".
+    final facts = html_parser
+        .parse(utf8.decode(page.bodyBytes))
+        .querySelector('meta[property="og:description"]')
+        ?.attributes['content']
+        ?.split(' · ');
+    if (facts == null || facts.length < 3) return null;
+    final artist = facts.first;
+    final songs = int.tryParse(facts.last.split(' ').first);
+
+    String key(Object? text) => removeAlbumSuffixes('$text')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+    bool sameArtist(Map<String, dynamic> album) {
+      final other = key(album['artistName']);
+      return other.isNotEmpty &&
+          (other.contains(key(artist)) || key(artist).contains(other));
+    }
+
+    Map<String, dynamic>? similar;
+    for (final search in [searchITunes, searchDeezer]) {
+      final answer = await search('$artist $title');
+      final albums = List<Map<String, dynamic>>.from(answer?['results'] ?? [])
+          .where(sameArtist)
+          .toList();
+      final matches =
+          albums.where((album) => key(album['collectionName']) == key(title));
+      if (matches.isNotEmpty) {
+        // Of several editions, the one with as many songs.
+        return {
+          'results': [
+            matches.firstWhere((album) => album['trackCount'] == songs,
+                orElse: () => matches.first)
+          ]
+        };
+      }
+      if (albums.isNotEmpty) similar ??= {'results': albums};
+    }
+    return similar;
   }
 
   // Add a new method to get Spotify access token using client credentials flow

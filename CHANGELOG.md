@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Spotify Links:** A pasted album link works without keys or Premium: the same album is found on Apple Music or Deezer.
 - **Shared Images:** They carry the album color, show both decimals of the rating, and the Light option works while the app is dark.
 - **Clear Search Errors:** When a service fails, the app says why instead of "Nothing found", and new Spotify and Discogs keys are only saved if they can really search.
 - **Spotify Search:** Asks for 10 albums at a time, the most Spotify now allows.

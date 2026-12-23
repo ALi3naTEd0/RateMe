@@ -49,13 +49,54 @@ void main() {
     await ApiKeys.saveSpotifyKeys('id', 'secret');
     await _withService(_refuse, () async {
       await expectLater(
-          search(SearchPlatform.spotify),
-          throwsA(isA<ServiceFailure>()
-              .having((f) => f.message, 'message', contains(_premium))));
+          search(SearchPlatform.spotify), _fails(FailureKind.needsPremium));
       expect(await search(SearchPlatform.spotify, tell: false), isNull);
       await expectLater(ApiKeys.checkSpotifyKeys('id', 'secret'),
-          _fails(FailureKind.rejected));
+          _fails(FailureKind.needsPremium));
     });
+  });
+
+  test('a Spotify link works without Spotify keys', () async {
+    await fill();
+    http.Response json(Object data) => http.Response(jsonEncode(data), 200);
+    Map<String, Object> album(int id, String name, int tracks) => {
+          'wrapperType': 'collection',
+          'collectionType': 'Album',
+          'collectionId': id,
+          'collectionName': name,
+          'artistName': 'Xiu Xiu',
+          'trackCount': tracks,
+          'artworkUrl100': '',
+          'releaseDate': '2003-02-18T00:00:00Z',
+        };
+    var pageWorks = true;
+    Future<Object?> open() => _withService(
+        (request) => switch (request.url.host) {
+              'open.spotify.com' when !pageWorks => http.Response('', 404),
+              'open.spotify.com' when request.url.path == '/oembed' =>
+                json({'title': 'A Promise'}),
+              'open.spotify.com' => http.Response.bytes(
+                  utf8.encode('<meta property="og:description" '
+                      'content="Xiu Xiu · Album · 2003 · 10 songs"/>'),
+                  200),
+              'itunes.apple.com' => json({
+                  'resultCount': 2,
+                  'results': [
+                    album(1, 'Promises', 10),
+                    album(2, 'A Promise', 10),
+                  ]
+                }),
+              _ => http.Response('', 404),
+            },
+        () => SearchService.searchAlbum(
+            'https://open.spotify.com/intl-es/album/abc123?si=x', '',
+            throwOnFailure: true));
+
+    final answer = await open() as Map;
+    expect(answer['results'].single['collectionId'], 2);
+
+    pageWorks = false;
+    await expectLater(open(), _fails(FailureKind.noKeys));
   });
 
   test('Spotify is asked for no more albums than it allows', () async {
