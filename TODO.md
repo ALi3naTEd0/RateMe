@@ -70,7 +70,7 @@
 
 ### Data Management
 - [x] Album notes editing and display
-- [ ] Album notes export and import functionality
+- [x] Album notes export and import functionality
 - [x] Platform match cleaner for fixing incorrect associations
 - [x] Date fixing utility for batch correction
 - [ ] Bulk editing tools for ratings and metadata

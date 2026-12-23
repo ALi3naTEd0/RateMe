@@ -7,6 +7,7 @@ import 'package:rateme/features/notifications/global_notifications.dart';
 import '../../core/api/api_keys.dart';
 import '../../core/utils/color_utility.dart';
 import '../../database/api_key_manager.dart';
+import '../../database/backup_converter.dart';
 import '../../database/cleanup_utility.dart';
 import '../../database/database_helper.dart';
 import '../../database/migration_progress_page.dart';
@@ -694,6 +695,9 @@ class _SettingsPageState extends State<SettingsPage> {
         return;
       }
 
+      // Read it before showing the dialog, so a read error can't leave it open
+      final jsonString = await File(result.first.path!).readAsString();
+
       // Show loading dialog
       if (!mounted) return;
       showDialog(
@@ -711,10 +715,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       );
-
-      // Read file
-      final file = File(result.first.path!);
-      final jsonString = await file.readAsString();
 
       // Import backup
       final success =
@@ -759,56 +759,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _exportBackup() async {
     try {
-      final db = DatabaseHelper.instance;
-
-      // Create a modern, SQLite-compatible backup format
-      final exportMap = <String, dynamic>{};
-
-      // 1. Export albums with tracks
-      final albums = await db.getAllAlbums();
-      final List<Map<String, dynamic>> albumsWithTracks = [];
-
-      for (final album in albums) {
-        final albumId = album['id'].toString();
-        final tracks = await db.getTracksForAlbum(albumId);
-
-        // Create a copy of the album with tracks added
-        final albumWithTracks = Map<String, dynamic>.from(album);
-        albumWithTracks['tracks'] = tracks;
-        albumsWithTracks.add(albumWithTracks);
-      }
-
-      exportMap['albums'] = albumsWithTracks;
-
-      // 2. Export ratings
-      final ratings = await db.database.then((db) => db.query('ratings'));
-      exportMap['ratings'] = ratings;
-
-      // 3. Export custom lists
-      final customLists = await db.getAllCustomLists();
-      exportMap['custom_lists'] = customLists;
-
-      // 4. Export album order
-      final albumOrder = await db.getAlbumOrder();
-      exportMap['album_order'] = albumOrder;
-
-      // 4b. Export a COMPLETE custom-list order (saved order first, then any
-      // lists missing from it) so the destination restores the arrangement
-      // instead of falling back to insertion order. This key was previously
-      // omitted here, which is why imported lists came out shuffled.
-      final savedListOrder = await db.getCustomListOrder();
-      final allListIds = customLists.map((l) => l['id'].toString()).toList();
-      exportMap['custom_list_order'] = <String>[
-        ...savedListOrder.where(allListIds.contains),
-        ...allListIds.where((id) => !savedListOrder.contains(id)),
-      ];
-
-      // 5. Export settings
-      final settings = await db.database.then((db) => db.query('settings'));
-      exportMap['settings'] = settings;
-
-      // Convert to pretty-printed JSON
-      final jsonString = const JsonEncoder.withIndent('  ').convert(exportMap);
+      final jsonString = await BackupConverter.exportBackup();
 
       final saveUri = await FilePicker.saveFile(
         dialogTitle: 'Export Backup As',

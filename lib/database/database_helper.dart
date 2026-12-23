@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart';
 import 'package:rateme/database/backup_converter.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -43,6 +44,19 @@ class DatabaseHelper {
     } catch (e, stack) {
       Logging.severe('Error initializing database helper', e, stack);
     }
+  }
+
+  static String? _testPath;
+
+  /// Points the helper at another database file, so tests never touch the
+  /// user's own.
+  @visibleForTesting
+  static Future<void> openForTesting(String path) async {
+    await _database?.close();
+    _database = null;
+    _initialized = false;
+    _testPath = path;
+    await initialize();
   }
 
   // Add a new method to verify and create tables if needed
@@ -322,6 +336,7 @@ class DatabaseHelper {
 
   // Get the database path
   Future<String> getDatabasePath() async {
+    if (_testPath case final path?) return path;
     try {
       if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
         // For desktop apps, use app documents directory

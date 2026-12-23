@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **One Complete Backup:** Settings is now the only place to export and import the collection, and the backup also includes album notes and platform links. The list menu had a second, incomplete backup; it is now a direct "Share as Image" button. Older backup files still import.
+
+### Fixed
+
+- **Safer Import:** An import either completes or changes nothing, keeps the original rating dates, and no longer reports success for files that aren't RateMe backups.
+
 ## [1.1.8-1] - 2026-10-19
 
 ### Changed

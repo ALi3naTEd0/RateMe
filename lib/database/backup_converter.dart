@@ -1161,234 +1161,226 @@ class BackupConverter {
     }
   }
 
-  /// Import data from newer SQLite-compatible JSON backup
+  /// Import a RateMe backup: the current format and the older SQLite ones.
+  ///
+  /// Merges into the existing collection, with the backup winning on conflicts.
+  /// Everything runs in one transaction, so a failed import changes nothing.
   static Future<bool> importFromSqliteJson(String jsonString) async {
     try {
-      Logging.severe('Importing from SQLite format JSON');
-
       final Map<String, dynamic> backup = json.decode(jsonString);
-      final db = DatabaseHelper.instance;
+      if (backup['albums'] is! List) {
+        Logging.severe('Not a RateMe backup: it has no albums');
+        return false;
+      }
 
-      // Track import stats
-      final stats = <String, int>{};
+      final db = await DatabaseHelper.instance.database;
+      final settings = _rows(backup, 'settings')
+          .where((row) => row['key'] != null && row['value'] != null)
+          .toList();
 
-      // Add track counter
-      int trackCount = 0;
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        void put(String table, Map<String, Object?> row) => batch
+            .insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
 
-      // 1. Import albums
-      if (backup.containsKey('albums')) {
-        final List<dynamic> albums = backup['albums'];
-        int albumCount = 0;
-
-        for (final albumData in albums) {
-          try {
-            final album = Album.fromJson(albumData);
-            await db.insertAlbum(album);
-
-            // Import tracks if present - ENHANCED TO BE MORE ROBUST
-            if (albumData.containsKey('tracks') &&
-                albumData['tracks'] is List) {
-              final albumTracks =
-                  List<Map<String, dynamic>>.from(albumData['tracks']);
-
-              if (albumTracks.isNotEmpty) {
-                // Process each track to ensure it has the right format
-                final processedTracks = albumTracks.map((track) {
-                  // Make sure required fields are present
-                  return {
-                    'trackId': track['trackId'] ?? track['id'] ?? '',
-                    'trackName': track['trackName'] ??
-                        track['name'] ??
-                        track['title'] ??
-                        'Unknown Track',
-                    'trackNumber':
-                        track['trackNumber'] ?? track['position'] ?? 0,
-                    'trackTimeMillis': track['trackTimeMillis'] ??
-                        track['durationMs'] ??
-                        track['duration'] ??
-                        0,
-                    // Include any other fields
-                    ...track,
-                  };
-                }).toList();
-
-                // Insert tracks into database
-                await db.insertTracks(album.id.toString(), processedTracks);
-                trackCount += processedTracks.length;
-                Logging.severe(
-                    'Imported ${processedTracks.length} tracks for album ${album.name}');
-              }
-            }
-
-            // Preserve the user-selected dominant color (based on the album
-            // cover). This is stored in a separate column that insertAlbum()
-            // does not write, so restore it explicitly here.
-            final dominantColor = albumData['dominant_color'];
-            if (dominantColor != null &&
-                dominantColor.toString().isNotEmpty) {
-              await db.saveDominantColor(
-                  album.id.toString(), dominantColor.toString());
-            }
-
-            albumCount++;
-          } catch (e, stack) {
-            Logging.severe('Error importing album: $e', e, stack);
+        for (final album in _rows(backup, 'albums')) {
+          final row = _albumRow(album);
+          put('albums', row);
+          for (final track in _trackRows(row['id'] as String, album)) {
+            put('tracks', track);
           }
         }
 
-        stats['albums'] = albumCount;
-        stats['tracks'] = trackCount;
-        Logging.severe(
-            'Imported $albumCount albums with $trackCount tracks from SQLite format');
-      }
+        for (final row in _rows(backup, 'ratings')) {
+          final rating = double.tryParse('${row['rating']}');
+          if (row['album_id'] == null ||
+              row['track_id'] == null ||
+              rating == null) {
+            continue;
+          }
+          put('ratings', {
+            'album_id': row['album_id'].toString(),
+            'track_id': row['track_id'].toString(),
+            'rating': rating,
+            'timestamp': row['timestamp'] ?? DateTime.now().toIso8601String(),
+          });
+        }
 
-      // 2. Import ratings
-      if (backup.containsKey('ratings')) {
-        final List<dynamic> ratings = backup['ratings'];
-        int ratingCount = 0;
+        // Backups made from the old list menu keep the albums of each list in
+        // a separate table instead of in the list itself.
+        final albumsByList = <String, List<String>>{};
+        for (final row in _rows(backup, 'album_lists')
+          ..sort((a, b) => _toInt(a['position']) - _toInt(b['position']))) {
+          albumsByList
+              .putIfAbsent('${row['list_id']}', () => [])
+              .add('${row['album_id']}');
+        }
 
-        for (final rating in ratings) {
-          try {
-            final albumId = rating['album_id'].toString();
-            final trackId = rating['track_id'].toString();
-            final ratingValue = (rating['rating'] is num)
-                ? (rating['rating'] as num).toDouble()
-                : double.parse(rating['rating'].toString());
+        for (final list in _rows(backup, 'custom_lists')) {
+          if (list['id'] == null) continue;
+          final listId = list['id'].toString();
+          final now = DateTime.now().toIso8601String();
+          put('custom_lists', {
+            'id': listId,
+            'name': list['name'] ?? 'Unknown list',
+            'description': list['description'] ?? '',
+            'createdAt': list['createdAt'] ?? now,
+            'updatedAt': list['updatedAt'] ?? now,
+          });
 
-            await db.saveRating(albumId, trackId, ratingValue);
-            ratingCount++;
-          } catch (e) {
-            Logging.severe('Error importing rating: $e');
+          final albumIds = list['albumIds'] is List
+              ? _ids(list['albumIds'], 'album_id')
+              : albumsByList[listId] ?? const <String>[];
+          if (albumIds.isEmpty) continue;
+          batch.delete('album_lists',
+              where: 'list_id = ?', whereArgs: [listId]);
+          for (final (position, albumId) in albumIds.indexed) {
+            put('album_lists', {
+              'list_id': listId,
+              'album_id': albumId,
+              'position': position,
+            });
           }
         }
 
-        stats['ratings'] = ratingCount;
-        Logging.severe('Imported $ratingCount ratings from SQLite format');
-      }
-
-      // 3. Import custom lists
-      if (backup.containsKey('custom_lists')) {
-        final List<dynamic> lists = backup['custom_lists'];
-        int listCount = 0;
-        int albumListRelationships = 0;
-
-        Logging.severe('Found ${lists.length} custom lists to import');
-
-        for (final list in lists) {
-          try {
-            // Extract list ID and album IDs before inserting
-            final String listId = list['id']?.toString() ?? '';
-            final String listName = list['name']?.toString() ?? 'Unknown list';
-            List<String> albumIds = [];
-
-            // Handle different ways albumIds might be stored
-            if (list.containsKey('albumIds') && list['albumIds'] is List) {
-              albumIds = List<String>.from(list['albumIds']);
-            }
-
-            Logging.severe(
-                'Importing custom list "$listName" (id: $listId) with ${albumIds.length} albums: ${albumIds.take(5).join(", ")}${albumIds.length > 5 ? "..." : ""}');
-
-            // Insert the list first
-            await db.insertCustomList(list);
-
-            // Then explicitly insert all album-list relationships
-            for (int i = 0; i < albumIds.length; i++) {
-              try {
-                await db.addAlbumToList(albumIds[i], listId, i);
-                albumListRelationships++;
-              } catch (e) {
-                Logging.severe(
-                    'Error adding album ${albumIds[i]} to list $listId: $e');
-              }
-            }
-
-            listCount++;
-            Logging.severe(
-                'Imported custom list: $listName with ${albumIds.length} albums');
-          } catch (e) {
-            Logging.severe('Error importing custom list: $e');
+        // Backup order first, then whatever was already here and isn't in it.
+        for (final (table, column) in const [
+          ('album_order', 'album_id'),
+          ('custom_list_order', 'list_id'),
+        ]) {
+          final imported = _ids(backup[table], column);
+          if (imported.isEmpty) continue;
+          final current = await txn.query(table, orderBy: 'position ASC');
+          batch.delete(table);
+          for (final (position, id)
+              in {...imported, ..._ids(current, column)}.indexed) {
+            put(table, {column: id, 'position': position});
           }
         }
 
-        // Verify that all lists were imported correctly
-        final importedLists = await db.getAllCustomLists();
-        Logging.severe(
-            'After import: ${importedLists.length} lists in database (expected $listCount)');
-
-        stats['lists'] = listCount;
-        stats['album_list_relationships'] = albumListRelationships;
-        Logging.severe(
-            'Imported $listCount custom lists with $albumListRelationships album relationships from SQLite format');
-      } else {
-        Logging.severe('No custom_lists found in backup');
-      }
-
-      // 4. Import album order
-      if (backup.containsKey('album_order')) {
-        final List<dynamic> albumOrder = backup['album_order'];
-        if (albumOrder.isNotEmpty) {
-          final List<String> albumIds =
-              albumOrder.map((id) => id.toString()).toList();
-          await db.saveAlbumOrder(albumIds);
-          // Fix: Cast num to int using toInt()
-          stats['album_order'] = albumIds.length.toInt();
-          Logging.severe('Imported album order from SQLite format');
-        }
-      }
-
-      // 5. Import custom list order
-      if (backup.containsKey('custom_list_order')) {
-        final List<dynamic> listOrder = backup['custom_list_order'];
-        if (listOrder.isNotEmpty) {
-          final List<String> listIds =
-              listOrder.map((id) => id.toString()).toList();
-          await db.saveCustomListOrder(listIds);
-          stats['custom_list_order'] = listIds.length;
-          Logging.severe('Imported custom list order from SQLite format');
-        }
-      }
-
-      // 6. Import settings
-      if (backup.containsKey('settings')) {
-        final List<dynamic> settings = backup['settings'];
-        int settingsCount = 0;
-
-        for (final setting in settings) {
-          try {
-            final key = setting['key'].toString();
-            final value = setting['value'].toString();
-            await db.saveSetting(key, value);
-
-            // Special handling for primaryColor to ensure theme updates
-            if (key == 'primaryColor') {
-              Logging.severe('Found primaryColor in backup: $value');
-              // Update theme system with imported color
-              await ThemeService.updatePrimaryColorFromImport(value);
-            }
-
-            // Special handling for themeMode to ensure theme updates
-            if (key == 'themeMode') {
-              Logging.severe('Found themeMode in backup: $value');
-              // Update theme system with imported mode
-              await ThemeService.updateThemeModeFromImport(value);
-            }
-
-            settingsCount++;
-          } catch (e) {
-            Logging.severe('Error importing setting: $e');
+        for (final MapEntry(key: table, value: columns)
+            in _plainTables.entries) {
+          for (final row in _rows(backup, table)) {
+            if (row[columns.first] == null) continue;
+            put(table, {for (final column in columns) column: row[column]});
           }
         }
 
-        stats['settings'] = settingsCount;
-        Logging.severe('Imported $settingsCount settings from SQLite format');
+        for (final row in settings) {
+          put('settings', {
+            'key': row['key'].toString(),
+            'value': row['value'].toString(),
+          });
+        }
+
+        await batch.commit(noResult: true);
+      });
+
+      // Apply the imported theme right away.
+      for (final row in settings) {
+        if (row['key'] == 'primaryColor') {
+          await ThemeService.updatePrimaryColorFromImport('${row['value']}');
+        } else if (row['key'] == 'themeMode') {
+          await ThemeService.updateThemeModeFromImport('${row['value']}');
+        }
       }
 
-      Logging.severe('Import from SQLite format completed: $stats');
+      Logging.severe('Backup imported');
       return true;
     } catch (e, stack) {
-      Logging.severe('Error importing from SQLite JSON', e, stack);
+      Logging.severe('Error importing backup, nothing was changed', e, stack);
       return false;
+    }
+  }
+
+  /// Tables copied column by column, both ways. The first column is the key.
+  static const _plainTables = {
+    'album_notes': ['album_id', 'note'],
+    'platform_matches': [
+      'album_id',
+      'platform',
+      'url',
+      'verified',
+      'timestamp',
+    ],
+    'master_release_map': ['master_id', 'release_id', 'timestamp'],
+  };
+
+  static List<Map<String, dynamic>> _rows(
+          Map<String, dynamic> backup, String key) =>
+      [
+        if (backup[key] case final List rows)
+          for (final row in rows)
+            if (row is Map) Map<String, dynamic>.from(row),
+      ];
+
+  /// Reads ids stored either as plain values or as rows with [column].
+  static List<String> _ids(dynamic values, String column) => [
+        if (values is List)
+          for (final value in values)
+            if ((value is Map ? value[column] : value) case final id?)
+              id.toString(),
+      ];
+
+  static int _toInt(dynamic value) =>
+      value is num ? value.toInt() : int.tryParse('$value') ?? 0;
+
+  static Map<String, Object?> _albumRow(Map<String, dynamic> album) {
+    // Rows exported from the database are restored exactly as they were.
+    if (album['id'] != null &&
+        album['name'] != null &&
+        album['artist'] != null &&
+        album.containsKey('data')) {
+      return {
+        'id': album['id'].toString(),
+        for (final column in const [
+          'name',
+          'artist',
+          'artwork_url',
+          'url',
+          'platform',
+          'release_date',
+          'data',
+          'dominant_color',
+        ])
+          column: album[column],
+      };
+    }
+
+    final parsed = Album.fromJson(album);
+    return {
+      'id': parsed.id.toString(),
+      'name': parsed.name,
+      'artist': parsed.artist,
+      'artwork_url': parsed.artworkUrl,
+      'url': parsed.url,
+      'platform': parsed.platform,
+      'release_date': parsed.releaseDate.toIso8601String(),
+      'data': jsonEncode(parsed.metadata),
+      'dominant_color': album['dominant_color'],
+    };
+  }
+
+  static Iterable<Map<String, Object?>> _trackRows(
+      String albumId, Map<String, dynamic> album) sync* {
+    for (final (index, track) in _rows(album, 'tracks').indexed) {
+      final id = (track['trackId'] ?? track['id'] ?? '').toString();
+      if (id.isEmpty) continue;
+      yield {
+        'id': id,
+        'album_id': albumId,
+        'name': track['trackName'] ??
+            track['name'] ??
+            track['title'] ??
+            'Unknown Track',
+        'position':
+            _toInt(track['trackNumber'] ?? track['position'] ?? index + 1),
+        'duration_ms': _toInt(track['trackTimeMillis'] ??
+            track['duration_ms'] ??
+            track['durationMs'] ??
+            track['duration']),
+        'data': jsonEncode(track),
+      };
     }
   }
 
@@ -1436,73 +1428,75 @@ class BackupConverter {
     }
   }
 
-  /// Export data to JSON backup format
+  /// Export the whole collection as JSON. This is the app's only backup format.
   static Future<String> exportBackup() async {
-    try {
-      final db = DatabaseHelper.instance;
+    final db = await DatabaseHelper.instance.database;
 
-      // Create a modern, SQLite-compatible backup format
-      final exportMap = <String, dynamic>{};
-
-      // 1. Export albums with tracks
-      final albums = await db.getAllAlbums();
-      final List<Map<String, dynamic>> albumsWithTracks = [];
-
-      for (final album in albums) {
-        final albumId = album['id'].toString();
-        final tracks = await db.getTracksForAlbum(albumId);
-
-        // Create a copy of the album with tracks added
-        final albumWithTracks = Map<String, dynamic>.from(album);
-        albumWithTracks['tracks'] = tracks;
-        albumsWithTracks.add(albumWithTracks);
+    // One transaction, so the backup is a consistent snapshot.
+    final backup = await db.transaction((txn) async {
+      final tracksByAlbum = <String, List<Map<String, dynamic>>>{};
+      for (final row in await txn.query('tracks', orderBy: 'position ASC')) {
+        tracksByAlbum.putIfAbsent('${row['album_id']}', () => []).add({
+          ..._decodeMap(row['data']),
+          'trackId': row['id'],
+          'trackName': row['name'],
+          'trackNumber': row['position'],
+          'trackTimeMillis': row['duration_ms'],
+        });
       }
 
-      exportMap['albums'] = albumsWithTracks;
-      Logging.severe('Exported ${albumsWithTracks.length} albums with tracks');
+      final albumsByList = <String, List<String>>{};
+      for (final row
+          in await txn.query('album_lists', orderBy: 'position ASC')) {
+        albumsByList
+            .putIfAbsent('${row['list_id']}', () => [])
+            .add('${row['album_id']}');
+      }
 
-      // 2. Export ratings
-      final ratings = await db.database.then((db) => db.query('ratings'));
-      exportMap['ratings'] = ratings;
-      Logging.severe('Exported ${ratings.length} ratings');
+      final lists = await txn.query('custom_lists');
+      final listOrder =
+          await txn.query('custom_list_order', orderBy: 'position ASC');
+      final listIds = _ids(lists, 'id');
 
-      // 3. Export custom lists
-      final customLists = await db.getAllCustomLists();
-      exportMap['custom_lists'] = customLists;
-      Logging.severe('Exported ${customLists.length} custom lists');
+      return <String, dynamic>{
+        '_backup_meta': {
+          'version': 3,
+          'format': 'sqlite',
+          'timestamp': DateTime.now().toIso8601String(),
+        },
+        'albums': [
+          for (final album in await txn.query('albums'))
+            {...album, 'tracks': tracksByAlbum['${album['id']}'] ?? const []},
+        ],
+        'ratings': await txn.query('ratings'),
+        'custom_lists': [
+          for (final list in lists)
+            {...list, 'albumIds': albumsByList['${list['id']}'] ?? const []},
+        ],
+        'album_order': _ids(
+            await txn.query('album_order', orderBy: 'position ASC'),
+            'album_id'),
+        // Saved order first, then any list missing from it.
+        'custom_list_order': {
+          ..._ids(listOrder, 'list_id').where(listIds.contains),
+          ...listIds,
+        }.toList(),
+        for (final MapEntry(key: table, value: columns) in _plainTables.entries)
+          table: await txn.query(table, columns: columns),
+        'settings': await txn.query('settings'),
+      };
+    });
 
-      // 4. Export album order
-      final albumOrder = await db.getAlbumOrder();
-      exportMap['album_order'] = albumOrder;
-      Logging.severe('Exported album order with ${albumOrder.length} items');
+    return const JsonEncoder.withIndent('  ').convert(backup);
+  }
 
-      // 5. Export custom list order
-      // Build a COMPLETE order so the destination always restores the same
-      // arrangement. The saved order table can be empty/incomplete on the
-      // source machine; in that case fall back to (and append) the current
-      // list order so the destination doesn't shuffle them by insertion order.
-      final savedListOrder = await db.getCustomListOrder();
-      final allListIds =
-          customLists.map((list) => list['id'].toString()).toList();
-      final customListOrder = <String>[
-        ...savedListOrder.where(allListIds.contains),
-        ...allListIds.where((id) => !savedListOrder.contains(id)),
-      ];
-      exportMap['custom_list_order'] = customListOrder;
-      Logging.severe(
-          'Exported custom list order with ${customListOrder.length} items');
-
-      // 6. Export settings
-      final settings = await db.database.then((db) => db.query('settings'));
-      exportMap['settings'] = settings;
-      Logging.severe('Exported ${settings.length} settings');
-
-      // Convert to pretty-printed JSON
-      final jsonString = const JsonEncoder.withIndent('  ').convert(exportMap);
-      return jsonString;
-    } catch (e, stack) {
-      Logging.severe('Error exporting backup', e, stack);
-      rethrow;
+  static Map<String, dynamic> _decodeMap(Object? data) {
+    if (data is! String || data.isEmpty) return const {};
+    try {
+      final decoded = json.decode(data);
+      return decoded is Map<String, dynamic> ? decoded : const {};
+    } on FormatException {
+      return const {};
     }
   }
 }

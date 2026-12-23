@@ -1196,58 +1196,9 @@ class _CustomListDetailsPageState extends State<CustomListDetailsPage> {
               child: IconButton(
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.settings, color: iconColor),
-                onPressed: () => showMenu(
-                  context: context,
-                  position: const RelativeRect.fromLTRB(100, 50, 0, 0),
-                  items: [
-                    const PopupMenuItem<String>(
-                      value: 'import',
-                      child: Row(
-                        children: [
-                          Icon(Icons.file_download),
-                          SizedBox(width: 8),
-                          Text('Import Data'),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'export',
-                      child: Row(
-                        children: [
-                          Icon(Icons.file_upload),
-                          SizedBox(width: 8),
-                          Text('Export Data'),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'share',
-                      child: Row(
-                        children: [
-                          Icon(Icons.share),
-                          SizedBox(width: 8),
-                          Text('Share as Image'),
-                        ],
-                      ),
-                    ),
-                  ],
-                ).then((value) async {
-                  switch (value) {
-                    case 'import':
-                      final success = await UserData.importData();
-                      if (success && mounted) {
-                        setState(() => _loadAlbums());
-                      }
-                      break;
-                    case 'export':
-                      await UserData.exportData();
-                      break;
-                    case 'share':
-                      _showShareDialog();
-                      break;
-                  }
-                }),
+                icon: Icon(Icons.share, color: iconColor),
+                tooltip: 'Share as Image',
+                onPressed: _showShareDialog,
               ),
             ),
             // Delete icon removed from here
