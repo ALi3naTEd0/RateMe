@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../core/utils/text_utility.dart';
+
 /// Base class for platform-specific services
 abstract class PlatformServiceBase {
   /// Platform identifier (e.g., 'spotify', 'apple_music')
@@ -26,13 +28,10 @@ abstract class PlatformServiceBase {
     if (input == null || input.isEmpty) return '';
 
     // Convert to lowercase and trim
-    String normalized = input.toLowerCase().trim();
-
-    // Store the original input before removing qualifiers
-    final originalNormalized = normalized;
+    final normalized = input.toLowerCase().trim();
 
     // Create a comparison version with removed qualifiers
-    String comparisonVersion = normalized
+    final comparisonVersion = normalized
         .replaceAll(' - ep', '')
         .replaceAll('-ep', '') // Handle no space case
         .replaceAll(' ep', '')
@@ -50,35 +49,16 @@ abstract class PlatformServiceBase {
         .replaceAll(' remastered', '')
         .replaceAll(' (remastered)', '');
 
-    // Remove special characters
-    comparisonVersion = comparisonVersion.replaceAll(RegExp(r'[^\w\s]'), ' ');
-
-    // Replace multiple spaces with a single space
-    comparisonVersion =
-        comparisonVersion.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-    // If using this for search, keep the original qualified version
-    if (normalized.contains('deluxe') ||
-        normalized.contains('ep') ||
-        normalized.contains('single') ||
-        normalized.contains('remastered') ||
-        normalized.contains('special edition')) {
-      // For search, we want to keep the qualifiers like "Deluxe Edition"
-      normalized = originalNormalized;
-
-      // Just clean up spaces and special characters
-      normalized = normalized.replaceAll(RegExp(r'[^\w\s\-()]'), ' ');
-      normalized = normalized.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-      // REMOVED: Don't log "Keeping qualifiers" messages anymore
-    } else {
-      // For regular comparison with no special qualifiers, use the simpler version
-      normalized = comparisonVersion;
-    }
-
-    // REMOVED: No more logging of every normalization operation
-
-    return normalized;
+    // The qualifiers stay when the name has them, so that a deluxe edition is
+    // not taken for the normal one.
+    final hasQualifiers = const [
+      'deluxe',
+      'ep',
+      'single',
+      'remastered',
+      'special edition',
+    ].any(normalized.contains);
+    return comparableName(hasQualifiers ? normalized : comparisonVersion);
   }
 
   /// Calculate similarity between two strings (0.0 to 1.0)

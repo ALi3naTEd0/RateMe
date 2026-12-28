@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../../core/services/logging.dart';
 import '../../core/services/search_service.dart';
 import '../../core/services/service_failure.dart';
-import '../../core/utils/clipboard_detector.dart';
 import '../../database/database_helper.dart';
 import '../../platforms/middleware/deezer_middleware.dart';
 import '../../platforms/middleware/discogs_middleware.dart';
@@ -147,8 +146,7 @@ class _SearchPageState extends State<SearchPage> {
 
   void _submit(String text) {
     _debounce?.cancel();
-    final query = text.trim();
-    _isMusicLink(query) ? _openLink(query) : _search(query);
+    _search(text.trim());
   }
 
   static bool _isMusicLink(String text) => const [
@@ -198,24 +196,6 @@ class _SearchPageState extends State<SearchPage> {
   Future<void> _fixKeys(MusicService service) async {
     await showServiceKeysDialog(context, service);
     if (mounted) _search(_query);
-  }
-
-  void _openLink(String link) {
-    ClipboardDetector.processManualUrl(
-      link,
-      onDetected: (text) {
-        if (!mounted) return;
-        _controller.text = text;
-        _search(text);
-      },
-      onUrlDetected: (url, query) {
-        if (!mounted) return;
-        _controller.text = url;
-        _search(query);
-      },
-      onSnackBarMessage: (_) {},
-      onSearchCompleted: (_) {},
-    );
   }
 
   Future<void> _pasteLink() async {

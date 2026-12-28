@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_keys.dart';
 import '../../core/services/logging.dart';
 import '../../core/services/service_failure.dart';
-import '../../database/api_key_manager.dart';
 
 /// The services that only work with keys of the user.
 enum MusicService {
@@ -72,8 +71,8 @@ enum MusicService {
     return null;
   }
 
-  Future<void> forget() => ApiKeyManager.instance
-      .deleteApiKey(this == spotify ? 'spotify' : 'discogs');
+  Future<void> forget() =>
+      ApiKeys.forget(this == spotify ? 'spotify' : 'discogs');
 }
 
 Future<void> showServiceKeysDialog(

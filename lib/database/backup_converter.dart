@@ -904,7 +904,7 @@ class BackupConverter {
 
     // Album order
     final List<String> albumOrder =
-        List<String>.from(prefs['album_order'] ?? []);
+        _savedOrder(prefs).map((id) => '$id').toList();
     if (albumOrder.isNotEmpty) {
       await db.saveAlbumOrder(albumOrder);
       Logging.severe('Imported album order with ${albumOrder.length} albums');
@@ -912,6 +912,20 @@ class BackupConverter {
 
     Logging.severe('Completed full import from SharedPreferences backup');
   }
+
+  /// The order of the albums, which has had three names.
+  static List<dynamic> _savedOrder(Map<String, dynamic> data) {
+    for (final name in orderKeys) {
+      if (data[name] case final List order when order.isNotEmpty) return order;
+    }
+    return const [];
+  }
+
+  static const orderKeys = [
+    'album_order',
+    'saved_album_order',
+    'savedAlbumsOrder',
+  ];
 
   /// Import data from a SharedPreferences-style JSON backup
   static Future<bool> importFromSharedPrefsJson(String jsonString) async {
@@ -1057,15 +1071,11 @@ class BackupConverter {
       }
 
       // 4. Import album order
-      if (data.containsKey('album_order')) {
-        final List<dynamic> albumOrder = data['album_order'];
-        if (albumOrder.isNotEmpty) {
-          final List<String> albumIds =
-              albumOrder.map((id) => id.toString()).toList();
-          await db.saveAlbumOrder(albumIds);
-          stats['album_order'] = albumIds.length;
-          Logging.severe('Imported album order with ${albumIds.length} items');
-        }
+      final albumIds = _savedOrder(data).map((id) => '$id').toList();
+      if (albumIds.isNotEmpty) {
+        await db.saveAlbumOrder(albumIds);
+        stats['album_order'] = albumIds.length;
+        Logging.severe('Imported album order with ${albumIds.length} items');
       }
 
       // 5. Import custom list order
@@ -1232,8 +1242,8 @@ class BackupConverter {
               ? _ids(list['albumIds'], 'album_id')
               : albumsByList[listId] ?? const <String>[];
           if (albumIds.isEmpty) continue;
-          batch.delete('album_lists',
-              where: 'list_id = ?', whereArgs: [listId]);
+          batch
+              .delete('album_lists', where: 'list_id = ?', whereArgs: [listId]);
           for (final (position, albumId) in albumIds.indexed) {
             put('album_lists', {
               'list_id': listId,

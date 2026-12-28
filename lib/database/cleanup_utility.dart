@@ -1,4 +1,3 @@
-import 'package:sqflite/sqflite.dart';
 import '../core/services/logging.dart';
 import 'database_helper.dart';
 import '../platforms/platform_service_factory.dart';
@@ -189,115 +188,71 @@ class CleanupUtility {
     return removed;
   }
 
-  /// For all Bandcamp albums, re-fetch tracks and update DB with real Bandcamp track IDs.
-  /// Also migrates ratings from old track IDs (album1, album2, ...) to new Bandcamp IDs by track order.
+  /// Asks Bandcamp again for the tracks of its albums. The ratings follow
+  /// their songs: by id, or by name when the id changed. An album whose rated
+  /// songs cannot all be found is left as it was.
   static Future<void> fixBandcampTrackIds() async {
-    final db = await DatabaseHelper.instance.database;
-    final albums = await db
-        .query('albums', where: 'platform = ?', whereArgs: ['bandcamp']);
-    int fixedAlbums = 0, fixedTracks = 0, migratedRatings = 0, skipped = 0;
+    final helper = DatabaseHelper.instance;
+    final db = await helper.database;
+    final bandcamp = PlatformServiceFactory().getService('bandcamp');
+    var fixed = 0, skipped = 0;
 
-    for (final album in albums) {
-      final albumId = album['id'].toString();
-      final url = album['url']?.toString() ?? '';
+    for (final album in await db
+        .query('albums', where: 'platform = ?', whereArgs: ['bandcamp'])) {
+      final albumId = '${album['id']}';
+      final url = '${album['url'] ?? ''}';
       if (!url.contains('bandcamp.com')) {
         skipped++;
         continue;
       }
-
       try {
-        final platformFactory = PlatformServiceFactory();
-        final bandcampService = platformFactory.getService('bandcamp');
-        final albumDetails = await bandcampService.fetchAlbumDetails(url);
-
-        if (albumDetails != null &&
-            albumDetails['tracks'] is List &&
-            (albumDetails['tracks'] as List).isNotEmpty) {
-          final newTracks =
-              List<Map<String, dynamic>>.from(albumDetails['tracks']);
-
-          // Get old tracks (before deletion) and build a list sorted by position
-          final oldTracks = await db.query(
-            'tracks',
-            where: 'album_id = ?',
-            whereArgs: [albumId],
-            orderBy: 'position ASC',
-          );
-          final oldTrackIds =
-              oldTracks.map((t) => t['id']?.toString() ?? '').toList();
-
-          // Get all ratings for this album
-          final oldRatings = await db.query(
-            'ratings',
-            where: 'album_id = ?',
-            whereArgs: [albumId],
-          );
-
-          // Remove all old tracks for this album
-          await db
-              .delete('tracks', where: 'album_id = ?', whereArgs: [albumId]);
-
-          // Insert new tracks with correct IDs
-          await DatabaseHelper.instance.insertTracks(albumId, newTracks);
-          fixedAlbums++;
-          fixedTracks += newTracks.length;
-
-          // Migrate ratings: match by track order
-          for (int i = 0; i < newTracks.length; i++) {
-            final newTrackId = newTracks[i]['trackId']?.toString() ?? '';
-            if (i < oldTrackIds.length) {
-              final oldTrackId = oldTrackIds[i];
-              // Use an empty map as the default value for firstWhere
-              final ratingRow = oldRatings.firstWhere(
-                (r) => r['track_id']?.toString() == oldTrackId,
-                orElse: () => <String, Object?>{},
+        final details = await bandcamp.fetchAlbumDetails(url);
+        final tracks =
+            List<Map<String, dynamic>>.from(details?['tracks'] ?? []);
+        final moved = tracks.isEmpty
+            ? null
+            : _matchRatings(
+                await db.query('tracks',
+                    where: 'album_id = ?', whereArgs: [albumId]),
+                tracks,
+                {
+                  for (final row in await helper.getRatingsForAlbum(albumId))
+                    if ((row['rating'] as num? ?? 0) > 0) '${row['track_id']}',
+                },
               );
-              // Only insert if a rating was found (i.e., ratingRow is not empty)
-              if (ratingRow.isNotEmpty) {
-                await db.insert(
-                  'ratings',
-                  {
-                    'album_id': albumId,
-                    'track_id': newTrackId,
-                    'rating': ratingRow['rating'],
-                    'timestamp': DateTime.now().toIso8601String(),
-                  },
-                  conflictAlgorithm: ConflictAlgorithm.replace,
-                );
-                migratedRatings++;
-              }
-            }
-          }
-
-          // Remove all ratings for old track IDs (cleanup)
-          final newTrackIdSet =
-              newTracks.map((t) => t['trackId']?.toString() ?? '').toSet();
-          for (final rating in oldRatings) {
-            final tid = rating['track_id']?.toString() ?? '';
-            if (!newTrackIdSet.contains(tid)) {
-              await db.delete(
-                'ratings',
-                where: 'album_id = ? AND track_id = ?',
-                whereArgs: [albumId, tid],
-              );
-            }
-          }
-
-          Logging.severe(
-              'Fixed Bandcamp track IDs for album $albumId (migrated $migratedRatings ratings)');
-        } else {
+        if (moved == null) {
           skipped++;
-          Logging.severe('No tracks found for Bandcamp album $albumId');
+          continue;
         }
+        await helper.insertTracks(albumId, tracks,
+            replace: true, movedRatings: moved);
+        fixed++;
       } catch (e, stack) {
-        Logging.severe(
-            'Error fixing Bandcamp track IDs for $albumId', e, stack);
+        Logging.severe('Error updating the tracks of $albumId', e, stack);
         skipped++;
       }
     }
+    Logging.severe('Bandcamp tracks: $fixed albums updated, $skipped skipped');
+  }
 
-    Logging.severe(
-        'Bandcamp track ID fix: $fixedAlbums albums, $fixedTracks tracks updated, $migratedRatings ratings migrated, $skipped skipped');
+  /// The new id of every rated track that changes its id, or null when one of
+  /// them is not among the new tracks.
+  static Map<String, String>? _matchRatings(List<Map<String, Object?>> before,
+      List<Map<String, dynamic>> after, Set<String> rated) {
+    String name(Object? text) =>
+        '$text'.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    final ids = {for (final track in after) '${track['trackId']}'};
+    final moved = <String, String>{};
+    for (final track in before) {
+      final id = '${track['id']}';
+      if (ids.contains(id) || !rated.contains(id)) continue;
+      final same = after.where((other) =>
+          name(other['trackName'] ?? other['name']) == name(track['name']) &&
+          !moved.containsValue('${other['trackId']}'));
+      if (same.isEmpty) return null;
+      moved[id] = '${same.first['trackId']}';
+    }
+    return moved;
   }
 
   /// Run all database cleanup tasks

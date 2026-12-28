@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:rateme/core/services/search_service.dart';
 import 'package:path_provider/path_provider.dart';
@@ -1051,30 +1051,33 @@ class UserData {
 
   // Import/Export methods can remain largely the same but need adapting to the new database structure
 
-  /// Import album from JSON file
-  static Future<Map<String, dynamic>?> importAlbum() async {
-    try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        dialogTitle: 'Import Album',
-      );
+  /// Asks for the file of an exported album and saves it. Returns its id, or
+  /// null when cancelled, and throws when it could not be imported.
+  static Future<String?> importAlbum() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      dialogTitle: 'Import Album',
+    );
+    if (result.isEmpty) return null;
+    return importAlbumJson(await File(result.first.path!).readAsString());
+  }
 
-      if (result.isEmpty) {
-        return null;
-      }
-
-      final file = File(result.first.path!);
-      final jsonData = await file.readAsString();
-      final albumData = jsonDecode(jsonData);
-      // Save to database
-      await addToSavedAlbums(albumData);
-
-      return albumData;
-    } catch (e) {
-      Logging.severe('Error importing album: $e');
-      return null;
+  @visibleForTesting
+  static Future<String> importAlbumJson(String json) async {
+    final album = jsonDecode(json);
+    if (album is! Map<String, dynamic>) {
+      throw const FormatException('Not an album');
     }
+    final id = '${album['id'] ?? album['collectionId'] ?? ''}';
+    final name = album['name'] ?? album['collectionName'];
+    if (id.isEmpty || name is! String) {
+      throw const FormatException('Not an album');
+    }
+    if (!await addToSavedAlbums(album)) {
+      throw StateError('The album was not saved');
+    }
+    return id;
   }
 
   /// Export album to JSON file
@@ -1261,95 +1264,20 @@ class UserData {
     await db.delete('settings');
   }
 
-  static Future<void> saveAlbumNote(String albumId, String note) async {
+  /// Tells whether the note was saved.
+  static Future<bool> saveAlbumNote(String albumId, String note) async {
     try {
-      Logging.severe(
-          'Saving album note for ID: $albumId (length: ${note.length})');
-
-      if (albumId.isEmpty) {
-        Logging.severe('Cannot save album note: Empty album ID');
-        return;
-      }
-
-      final dbHelper = DatabaseHelper.instance;
-      final db = await dbHelper.database;
-
-      // First check if the table exists and create it if not
-      try {
-        final tableCheck = await db.rawQuery(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='album_notes'");
-
-        if (tableCheck.isEmpty) {
-          Logging.severe('Album notes table not found, forcing recreation');
-          // Force recreation of the table using the specialized method
-          final success = await dbHelper.recreateAlbumNotesTable();
-          if (!success) {
-            Logging.severe(
-                'Failed to create album_notes table, cannot save note');
-            return;
-          }
-        }
-      } catch (e) {
-        Logging.severe('Error checking for album_notes table: $e');
-        // Force recreation as a fallback
-        await dbHelper.recreateAlbumNotesTable();
-      }
-
-      try {
-        // Check if a note already exists for this album
-        final existing = await db.query(
-          'album_notes',
-          where: 'album_id = ?',
-          whereArgs: [albumId],
-        );
-
-        if (existing.isEmpty) {
-          // Insert new note
-          await db.insert(
-            'album_notes',
-            {'album_id': albumId, 'note': note},
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-          Logging.severe('Inserted new album note for ID: $albumId');
-        } else {
-          // Update existing note
-          await db.update(
-            'album_notes',
-            {'note': note},
-            where: 'album_id = ?',
-            whereArgs: [albumId],
-          );
-          Logging.severe('Updated existing album note for ID: $albumId');
-        }
-      } catch (e) {
-        Logging.severe('Error with standard approach to save note: $e');
-
-        // Try a different approach with direct SQL
-        try {
-          // Ensure the table exists
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS album_notes (
-              album_id TEXT PRIMARY KEY,
-              note TEXT
-            )
-          ''');
-
-          // Delete any existing note
-          await db.rawDelete(
-              'DELETE FROM album_notes WHERE album_id = ?', [albumId]);
-
-          // Insert new note
-          await db.rawInsert(
-              'INSERT INTO album_notes (album_id, note) VALUES (?, ?)',
-              [albumId, note]);
-
-          Logging.severe('Saved album note using direct SQL approach');
-        } catch (e2, stack2) {
-          Logging.severe('All attempts to save album note failed', e2, stack2);
-        }
-      }
+      final helper = DatabaseHelper.instance;
+      final db = await helper.database;
+      final table = await db.query('sqlite_master',
+          where: "type = 'table' AND name = 'album_notes'");
+      if (table.isEmpty) await helper.recreateAlbumNotesTable();
+      await db.insert('album_notes', {'album_id': albumId, 'note': note},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      return true;
     } catch (e, stack) {
-      Logging.severe('Error saving album note', e, stack);
+      Logging.severe('Error saving the note', e, stack);
+      return false;
     }
   }
 

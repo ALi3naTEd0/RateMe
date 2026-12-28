@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:rateme/core/api/api_keys.dart';
 import '../core/services/logging.dart';
-import '../database/api_key_manager.dart';
+import 'middleware/discogs_middleware.dart';
 import 'platform_service_base.dart';
 
 class DiscogsService extends PlatformServiceBase {
@@ -577,6 +577,9 @@ class DiscogsService extends PlatformServiceBase {
           }
         }
 
+        final released =
+            DiscogsMiddleware.knownDate('${data['released'] ?? ''}');
+
         // Create standardized album object - ensure both artworkUrl fields are set
         final result = {
           'id': id,
@@ -588,9 +591,9 @@ class DiscogsService extends PlatformServiceBase {
           'creditedArtist': creditedArtist,
           'artworkUrl': artworkUrl,
           'artworkUrl100': artworkUrl,
-          'releaseDate': data['released'] ??
-              data['year'] ??
-              DateTime.now().year.toString(),
+          'releaseDate': released.isNotEmpty
+              ? released
+              : data['year'] ?? DateTime.now().year.toString(),
           'url': url,
           'platform': 'discogs',
           'tracks': tracks,
@@ -607,33 +610,12 @@ class DiscogsService extends PlatformServiceBase {
     }
   }
 
-  // Helper method to get Discogs API credentials - fixed return type issue
   Future<Map<String, String>?> _getDiscogsCredentials() async {
-    try {
-      // First try to get credentials from the API key manager
-      final apiKeyManager = ApiKeyManager.instance;
-      final credentials = await apiKeyManager.getApiKey('discogs');
-
-      if (credentials['key'] != null && credentials['secret'] != null) {
-        // Create a new Map with non-nullable String values to match return type
-        return {'key': credentials['key']!, 'secret': credentials['secret']!};
-      }
-
-      // Fallback to ApiKeys class if not found in database
-      final apiKey = await ApiKeys.discogsConsumerKey;
-      final apiSecret = await ApiKeys.discogsConsumerSecret;
-
-      if (apiKey != null && apiSecret != null) {
-        // Store in the API key manager for future use
-        await apiKeyManager.saveApiKey('discogs', apiKey, apiSecret);
-        return {'key': apiKey, 'secret': apiSecret};
-      }
-
-      return null;
-    } catch (e, stack) {
-      Logging.severe('Error getting Discogs credentials', e, stack);
-      return null;
-    }
+    final key = await ApiKeys.discogsConsumerKey;
+    final secret = await ApiKeys.discogsConsumerSecret;
+    return key == null || secret == null
+        ? null
+        : {'key': key, 'secret': secret};
   }
 
   // Reuse the _isSpacedLetterFormat method from the platform_service_base class

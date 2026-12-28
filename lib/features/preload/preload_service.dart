@@ -3,7 +3,6 @@ import '../../core/services/logging.dart';
 import '../../core/services/theme_service.dart';
 import '../../core/utils/color_utility.dart';
 import '../../database/database_helper.dart';
-import 'dart:io' show Platform;
 
 /// Service to preload essential settings before UI rendering
 class PreloadService {
@@ -36,14 +35,7 @@ class PreloadService {
       if (colorStr != null && colorStr.isNotEmpty) {
         Logging.severe('PRELOAD: Found color setting: $colorStr');
 
-        // CRITICAL FIX: Check for black and convert if on Android
-        if (colorStr == '#FF000000' && Platform.isAndroid) {
-          Logging.severe('PRELOAD: Converting black to safe black on Android');
-          _cachedPrimaryColor = ColorUtility.safeBlack;
-        } else {
-          // Parse color from hex string using our utility
-          _cachedPrimaryColor = ColorUtility.hexToColor(colorStr);
-        }
+        _cachedPrimaryColor = ColorUtility.hexToColor(colorStr);
 
         Logging.severe(
             'PRELOAD: Cached primary color: ${ColorUtility.colorToRgbString(_cachedPrimaryColor!)}');

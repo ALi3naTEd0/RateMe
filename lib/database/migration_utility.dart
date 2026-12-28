@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../core/models/album_model.dart';
 import '../core/services/logging.dart';
+import 'backup_converter.dart';
 import 'database_helper.dart';
 
 /// @deprecated This class is only used for one-time migration and will be removed in a future update
@@ -264,7 +265,9 @@ class MigrationUtility {
     Logging.severe('Migrating album order');
 
     // Get album order
-    final albumOrder = prefs.getStringList('album_order') ?? [];
+    final albumOrder = BackupConverter.orderKeys
+        .map((key) => prefs.getStringList(key) ?? const <String>[])
+        .firstWhere((order) => order.isNotEmpty, orElse: () => const []);
 
     if (albumOrder.isNotEmpty) {
       // Save to database

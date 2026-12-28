@@ -84,7 +84,10 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
           ? 'bandcamp'
           : '${_data['platform'] ?? 'itunes'}',
       // Year 1 means "unknown" everywhere in the app.
-      releaseDate: DateTime.tryParse(date) ?? DateTime(int.tryParse(date) ?? 1),
+      releaseDate: DateTime.tryParse(date) ??
+          // Some services only know the year, or the year and the month.
+          DateTime.tryParse('$date-01') ??
+          DateTime(int.tryParse(date) ?? 1),
       metadata: _data,
       tracks: tracks,
     );
@@ -94,7 +97,9 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
   Future<bool> ensureSaved() async {
     if (_saved) return true;
     if (!await UserData.addToSavedAlbums(album!.toJson())) return false;
-    return _saved = true;
+    _saved = true;
+    await saveChosenColor();
+    return true;
   }
 
   @override
@@ -199,6 +204,7 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
         enteredAlbumName.isNotEmpty && enteredAlbumName != currentAlbumName;
     final pastedTracksText = importData['tracks'] ?? '';
     final importedTracks = <Track>[];
+    var disc = 1;
     final numberedTrack = RegExp(r'^\s*(\d{1,3})[.)]?\s+(.+?)\s*$');
     final durationPattern = RegExp(r'\s+(\d{1,2}):(\d{2})\s*$');
     final hasNumberedTracks = RegExp(
@@ -230,11 +236,17 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
       }
 
       if (title.isEmpty) continue;
+      // The numbers start again on every disc.
+      if (importedTracks.isNotEmpty &&
+          position <= importedTracks.last.position) {
+        disc++;
+      }
       importedTracks.add(Track(
-        id: position.toString(),
+        id: disc == 1 ? '$position' : '$disc-$position',
         name: title,
         position: position,
         durationMs: durationMs,
+        metadata: {'discNumber': disc},
       ));
     }
 

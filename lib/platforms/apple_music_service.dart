@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../core/services/logging.dart';
+import 'apple_music_link.dart';
 import 'platform_service_base.dart';
 
 class AppleMusicService extends PlatformServiceBase {
@@ -428,11 +429,7 @@ class AppleMusicService extends PlatformServiceBase {
       Logging.severe('Extracted album ID: $albumId from URL: $url');
 
       // Use the iTunes API to fetch album details with songs
-      final apiUrl =
-          'https://itunes.apple.com/lookup?id=$albumId&entity=song&limit=200';
-      Logging.severe('Fetching from iTunes API: $apiUrl');
-
-      final response = await http.get(Uri.parse(apiUrl));
+      final response = await http.get(appleMusicAlbum(albumId, url));
       if (response.statusCode != 200) {
         Logging.severe('iTunes API error: ${response.statusCode}');
         return null;
@@ -550,65 +547,5 @@ class AppleMusicService extends PlatformServiceBase {
       Logging.severe('Error fetching Apple Music album details', e, stack);
       return null;
     }
-  }
-
-  @override
-  String normalizeForComparison(String? input) {
-    if (input == null || input.isEmpty) return '';
-
-    // Convert to lowercase and trim
-    String normalized = input.toLowerCase().trim();
-
-    // Store the original input before removing qualifiers
-    final originalNormalized = normalized;
-
-    // Create a comparison version with removed qualifiers
-    String comparisonVersion = normalized
-        .replaceAll(' - ep', '')
-        .replaceAll('-ep', '') // Handle no space case
-        .replaceAll(' ep', '')
-        .replaceAll(' - single', '')
-        .replaceAll('-single', '') // Handle no space case
-        .replaceAll(' single', '')
-        .replaceAll(' - deluxe', '')
-        .replaceAll('-deluxe', '') // Handle no space case
-        .replaceAll(' deluxe', '')
-        .replaceAll(' - deluxe edition', '')
-        .replaceAll(' deluxe edition', '')
-        .replaceAll(' - special edition', '')
-        .replaceAll(' special edition', '')
-        .replaceAll(' - remastered', '')
-        .replaceAll(' remastered', '')
-        .replaceAll(' (remastered)', '');
-
-    // Remove special characters
-    comparisonVersion = comparisonVersion.replaceAll(RegExp(r'[^\w\s]'), ' ');
-
-    // Replace multiple spaces with a single space
-    comparisonVersion =
-        comparisonVersion.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-    // If using this for search, keep the original qualified version
-    if (normalized.contains('deluxe') ||
-        normalized.contains('ep') ||
-        normalized.contains('single') ||
-        normalized.contains('remastered') ||
-        normalized.contains('special edition')) {
-      // For search, we want to keep the qualifiers like "Deluxe Edition"
-      normalized = originalNormalized;
-
-      // Just clean up spaces and special characters
-      normalized = normalized.replaceAll(RegExp(r'[^\w\s\-()]'), ' ');
-      normalized = normalized.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-      // REMOVED: Don't log "Keeping qualifiers" messages
-    } else {
-      // For regular comparison with no special qualifiers, use the simpler version
-      normalized = comparisonVersion;
-    }
-
-    // REMOVE ALL NORMALIZATION LOGGING completely - it's way too noisy
-
-    return normalized;
   }
 }

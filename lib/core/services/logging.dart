@@ -82,10 +82,17 @@ class Logging {
       r'\b((?:key|secret|client_secret|access_token)=)[^&\s,]+',
       caseSensitive: false);
 
-  /// Hides the keys that travel in the addresses of some services.
+  /// Database errors end with the values of the query, any of them private.
+  static final _values = RegExp(
+      r"(\bparameters: ).*?(?=\) sql '|$)|(\bargs )\[.*\]",
+      dotAll: true);
+
+  /// Hides the keys that travel in the addresses of some services, and the
+  /// values that database errors repeat.
   @visibleForTesting
-  static String withoutSecrets(String text) =>
-      text.replaceAllMapped(_secrets, (match) => '${match[1]}***');
+  static String withoutSecrets(String text) => text
+      .replaceAllMapped(_secrets, (match) => '${match[1]}***')
+      .replaceAllMapped(_values, (match) => '${match[1] ?? match[2]}***');
 
   /// Internal log method that filters by category and formats the output
   static void _log(String level, String message,

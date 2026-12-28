@@ -1,7 +1,7 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/services/logging.dart';
@@ -356,20 +356,17 @@ Future<void> _showImageOptions(BuildContext context, String path) =>
             ),
             ListTile(
               leading: const Icon(Icons.download),
-              title: const Text('Save to Downloads'),
+              title: const Text('Save image'),
               onTap: () async {
                 Navigator.of(sheet).pop();
-                final name = path.split('/').last;
                 String message;
                 try {
-                  final target = '/storage/emulated/0/Download/$name';
-                  await File(path).copy(target);
-                  await const MethodChannel('com.example.rateme/media_scanner')
-                      .invokeMethod<void>('scanFile', {
-                    'path': target
-                  }).catchError((Object e) =>
-                          Logging.severe('The gallery was not updated: $e'));
-                  message = 'Saved to Downloads.';
+                  final saved = await FilePicker.saveFile(
+                    fileName: path.split('/').last,
+                    bytes: await File(path).readAsBytes(),
+                  );
+                  if (saved == null) return;
+                  message = 'Image saved.';
                 } catch (e, stack) {
                   Logging.severe('Error saving the image', e, stack);
                   message = 'The image could not be saved.';

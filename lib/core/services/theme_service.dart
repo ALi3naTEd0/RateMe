@@ -71,12 +71,6 @@ class ThemeService extends ChangeNotifier {
 
     await loadThemeSettings();
 
-    // Safety check for black color - only in extreme cases
-    if (_primaryColor.r == 0 && _primaryColor.g == 0 && _primaryColor.b == 0) {
-      Logging.severe('ThemeService: Detected black color, using app default');
-      _primaryColor = ColorUtility.defaultColor;
-      await _savePrimaryColorToDatabase(_primaryColor);
-    }
     instance.notifyListeners();
   }
 
@@ -154,99 +148,8 @@ class ThemeService extends ChangeNotifier {
 
   /// Handle color changes from SettingsService
   static void _handleColorChange(Color color) {
-    // Almost completely eliminate logging from this method
-    // It's called frequently and generates a lot of noise
-
-    // CRITICAL BUGFIX: Double-check if this is a reset operation that should be using purple
-    bool isResetOperation = false;
-
-    try {
-      StackTrace currentStack = StackTrace.current;
-      String stackString = currentStack.toString();
-
-      // Check if this call is part of a reset operation
-      if (stackString.contains('_resetColorsToDefault') ||
-          stackString.contains('resetColors') ||
-          stackString.contains('restore')) {
-        isResetOperation = true;
-        // Only log truly critical operations
-        Logging.severe('ThemeService: Detected color reset operation');
-      }
-    } catch (e) {
-      // No logging for minor errors
-    }
-
-    // CRITICAL BUGFIX: If it's a reset operation and the color is black,
-    // use default color instead as black is likely unintended
-    if (isResetOperation && color.r == 0 && color.g == 0 && color.b == 0) {
-      Logging.severe(
-          'ThemeService: Avoiding black color during reset, using default color');
-      _primaryColor = ColorUtility.defaultColor;
-      _notifyListeners();
-      return;
-    }
-
-    // The rest of the method with no logging
-    if (color.r == 0 && color.g == 0 && color.b == 0) {
-      bool isFromButtonTextChange = false;
-
-      try {
-        StackTrace currentStack = StackTrace.current;
-        String stackString = currentStack.toString();
-
-        if (stackString.contains('notifyButtonTextColorChanged') ||
-            stackString.contains('setUseDarkButtonText')) {
-          isFromButtonTextChange = true;
-        }
-      } catch (e) {
-        // No logging
-      }
-
-      if (isFromButtonTextChange) {
-        DatabaseHelper.instance.getSetting('primaryColor').then((colorStr) {
-          if (colorStr != null &&
-              colorStr != '#FF000000' &&
-              colorStr.isNotEmpty) {
-            // Only log when we're actually preventing an issue
-            Logging.severe(
-                'ThemeService: Prevented unintended black override!');
-
-            try {
-              // Parse the color from the database
-              String hexColor = colorStr.substring(1); // Remove the # prefix
-              if (hexColor.length == 8) {
-                // Force alpha to FF for full opacity
-                hexColor = 'FF${hexColor.substring(2)}';
-              } else if (hexColor.length == 6) {
-                hexColor = 'FF$hexColor';
-              }
-
-              final colorValue = int.parse(hexColor, radix: 16);
-              final safeColor = Color(colorValue);
-
-              // Update to the correct color
-              _primaryColor = safeColor;
-              _notifyListeners();
-            } catch (e) {
-              // Only log actual errors
-              Logging.severe(
-                  'ThemeService: Error parsing color from database: $e');
-              _primaryColor = ColorUtility.defaultColor;
-              _notifyListeners();
-            }
-          } else {
-            _primaryColor = color;
-            _notifyListeners();
-          }
-        });
-      } else {
-        _primaryColor = color;
-        _notifyListeners();
-      }
-    } else {
-      _primaryColor = color;
-      _notifyListeners();
-    }
+    _primaryColor = color;
+    _notifyListeners();
   }
 
   /// Load theme settings from the database
@@ -307,13 +210,6 @@ class ThemeService extends ChangeNotifier {
     }
   }
 
-  // Helper method to save the primary color to database with proper formatting
-  static Future<void> _savePrimaryColorToDatabase(Color color) async {
-    final hexString = ColorUtility.colorToHex(color);
-    await DatabaseHelper.instance.saveSetting('primaryColor', hexString);
-    // No logging for routine database operations
-  }
-
   /// Update the theme mode and save to database
   static Future<void> setThemeMode(ThemeMode mode) async {
     try {
@@ -353,14 +249,7 @@ class ThemeService extends ChangeNotifier {
     final int b = (color.b * 255).round();
 
     // Create a clean color with exact integer RGB values
-    Color safeColor = Color.fromARGB(255, r, g, b);
-
-    // Prevent saving pure black on Android (it makes the UI unusable)
-    if (Platform.isAndroid && r == 0 && g == 0 && b == 0) {
-      Logging.severe(
-          'ThemeService: Preventing pure black on Android, using safe black instead');
-      safeColor = ColorUtility.safeBlack;
-    }
+    final safeColor = Color.fromARGB(255, r, g, b);
 
     // Important: Update our local copy first
     _primaryColor = safeColor;
@@ -381,45 +270,6 @@ class ThemeService extends ChangeNotifier {
   /// Update the primary color directly without complex checks
   /// This is used only when we're 100% sure we want to set this exact color
   static void setPrimaryColorDirectly(Color color) {
-    // CRITICAL: Add black color rejection
-    bool isBlack = color.r == 0 && color.g == 0 && color.b == 0;
-
-    if (isBlack) {
-      Logging.severe(
-          'CRITICAL ERROR: Attempt to set BLACK color directly. Backtrace:');
-      Logging.severe(StackTrace.current.toString());
-
-      // Reject black color for primary color
-      // Check the database for the current value
-      DatabaseHelper.instance.getSetting('primaryColor').then((colorStr) {
-        if (colorStr != null &&
-            colorStr != '#FF000000' &&
-            colorStr.isNotEmpty) {
-          Logging.severe(
-              'Avoiding black color by using database value: $colorStr');
-          try {
-            // Try to use the database value instead
-            final dbColor = ColorUtility.hexToColor(colorStr);
-            _primaryColor = dbColor;
-            _notifyListeners();
-          } catch (e) {
-            // Fall back to default color
-            Logging.severe(
-                'Error parsing database color, using default purple');
-            _primaryColor = ColorUtility.defaultColor;
-            _notifyListeners();
-          }
-        } else {
-          // No valid color in database, use default purple
-          Logging.severe('No valid color in database, using default purple');
-          _primaryColor = ColorUtility.defaultColor;
-          _notifyListeners();
-        }
-      });
-      return;
-    }
-
-    // Update the internal value with the non-black color
     _primaryColor = color;
     _notifyListeners();
   }

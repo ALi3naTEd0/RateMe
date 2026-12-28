@@ -14,9 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Bandcamp:** Links to a single song open with that song, songs and dates are never made up when a page can't be read, and "Reload tracks" works for Bandcamp albums.
+- **Complete Albums:** Apple Music and Spotify albums with more than 50 songs open with all of them, and the songs of albums with several discs are in order.
+- **Links:** Apple Music links from any country work, a link that can't be opened says why instead of showing a made-up album, and a slow one no longer replaces what you type next.
+- **Bandcamp:** Links to a single song open with that song, songs and dates are never made up when a page can't be read, and "Refresh album" works for Bandcamp albums.
+- **Ratings Stay in Place:** Updating Bandcamp tracks never moves a rating to another song, refreshing an album doesn't duplicate its songs, and pasted double albums keep the ratings of both discs.
+- **Service Keys:** New Discogs keys are used at once, Settings shows which services are connected, and Disconnect really removes the keys.
+- **Links to Other Services:** Names in any alphabet are compared correctly, and looking for links without a connection keeps the ones you had.
+- **Release Dates:** Discogs dates with only a year or a month are right, classic albums don't take the date of a reissue, Spotify dates without a day are kept, and "Check release date" only uses the same album.
+- **Lists:** Albums taken off a list stay off, and a list from an old version can no longer hide the others.
+- **Backups and Import:** The order of the albums is restored from 1.0 backups, a file that isn't an album says so, and exported albums always include their songs.
+- **Colors:** Black works as the accent color, and the color chosen for a new album is kept.
+- **Saving Images:** Works on every version of Android, in the folder you choose.
+- **Updates:** Small updates are announced, and the app says when it could not check.
+- **Improve Covers:** Finds the blurry Deezer covers again.
 - **Slow Connections:** The app stops waiting for a service that doesn't answer in 15 seconds.
 - **Removing Albums:** The note, tracks and links of a removed album are deleted too.
+- **Safer Data:** Reconnecting never deletes recent changes, a note or keys that could not be saved are reported, and the log hides private values.
 
 ## [2.0.0-1] - 2026-12-22
 

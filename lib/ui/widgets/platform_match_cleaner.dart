@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/album_model.dart';
 import '../../database/database_helper.dart';
 import '../../core/services/logging.dart';
+import '../../core/utils/text_utility.dart';
 import '../../platforms/platform_service_factory.dart';
 import '../../core/services/theme_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -84,13 +85,12 @@ class PlatformMatchCleaner {
                   if (details['creditedArtist'] case final String name) name,
                 ]
                     .map((name) => _calculateStringSimilarity(
-                        _normalizeForComparison(cleanedArtist),
-                        _normalizeForComparison(name)))
+                        comparableName(cleanedArtist), comparableName(name)))
                     .reduce(max);
 
                 final albumScore = _calculateStringSimilarity(
-                    _normalizeForComparison(albumDetails.name),
-                    _normalizeForComparison(matchAlbum));
+                    comparableName(albumDetails.name),
+                    comparableName(matchAlbum));
 
                 final combinedScore = (artistScore * 0.6) + (albumScore * 0.4);
 
@@ -184,15 +184,6 @@ class PlatformMatchCleaner {
 
     final service = _platformFactory.getService('spotify');
     return service.calculateStringSimilarity(s1, s2);
-  }
-
-  /// Normalize for comparison (copy from platform_service_base.dart)
-  String _normalizeForComparison(String input) {
-    return input
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^\w\s]'), '') // Remove special chars
-        .replaceAll(RegExp(r'\s+'), ' ') // Normalize whitespace
-        .trim();
   }
 }
 

@@ -988,18 +988,8 @@ class PlatformService {
         releaseDate = DateTime(1); // Unknown
       }
 
-      // Extract album ID with consistent generation
-      int albumId = url.hashCode;
-      try {
-        if (ldJson['@id'] != null) {
-          final idString = ldJson['@id'].toString().split('/').last;
-          if (idString.isNotEmpty) {
-            albumId = int.tryParse(idString) ?? url.hashCode;
-          }
-        }
-      } catch (e) {
-        Logging.severe('BANDCAMP: Using URL hash as album ID due to error: $e');
-      }
+      // The page has no number for the album, so its address stands for it.
+      final albumId = url.hashCode;
       Logging.severe('BANDCAMP: Using album ID: $albumId');
 
       // Extract tracks with improved error handling

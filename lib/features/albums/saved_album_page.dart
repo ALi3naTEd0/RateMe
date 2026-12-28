@@ -27,7 +27,10 @@ class _SavedAlbumPageState extends AlbumPageState<SavedAlbumPage> {
   String get albumId => widget.albumId;
 
   @override
-  Map<String, dynamic> get exportData => _data;
+  Map<String, dynamic> get exportData => {
+        ..._data,
+        'tracks': [for (final track in tracks) track.toJson()]
+      };
 
   @override
   Future<bool> ensureSaved() async => true;
@@ -144,7 +147,8 @@ class _SavedAlbumPageState extends AlbumPageState<SavedAlbumPage> {
       if (lost) return stored;
     }
     sortTracks(found);
-    await db.insertTracks(albumId, [for (final track in found) track.toJson()]);
+    await db.insertTracks(albumId, [for (final track in found) track.toJson()],
+        replace: true);
     return found;
   }
 

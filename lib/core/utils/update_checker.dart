@@ -1,82 +1,59 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../services/logging.dart';
+import '../services/service_failure.dart';
 import 'version_info.dart';
 
 class UpdateChecker {
-  static const String githubApiUrl = 'https://api.github.com/repos/ALi3naTEd0/RateMe/releases/latest';
-  static const String githubReleasesUrl = 'https://github.com/ALi3naTEd0/RateMe/releases';
+  static const String githubApiUrl =
+      'https://api.github.com/repos/ALi3naTEd0/RateMe/releases/latest';
+  static const String githubReleasesUrl =
+      'https://github.com/ALi3naTEd0/RateMe/releases';
 
+  /// The newest version, or null when this is it. Throws when it is not
+  /// possible to know.
   static Future<UpdateInfo?> checkForUpdates() async {
-    try {
-      Logging.severe('Checking for updates from GitHub...');
-      
-      final response = await http.get(
-        Uri.parse(githubApiUrl),
-        headers: {'Accept': 'application/vnd.github.v3+json'},
-      ).timeout(const Duration(seconds: 10));
+    final response = await http.get(
+      Uri.parse(githubApiUrl),
+      headers: {'Accept': 'application/vnd.github.v3+json'},
+    ).timeout(const Duration(seconds: 10));
+    ServiceFailure.check('GitHub', response);
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final latestVersion = data['tag_name'] as String;
-        final releaseUrl = data['html_url'] as String;
-        final publishedAt = DateTime.parse(data['published_at']);
-        final releaseNotes = data['body'] as String? ?? '';
-        final assets = data['assets'] as List<dynamic>? ?? [];
-
-        // Parse current version - fix the undefined getter
-        final currentVersion = VersionInfo.fullVersionString;
-        
-        Logging.severe('Current version: $currentVersion, Latest: $latestVersion');
-
-        if (_isNewerVersion(currentVersion, latestVersion)) {
-          return UpdateInfo(
-            latestVersion: latestVersion,
-            currentVersion: currentVersion,
-            releaseUrl: releaseUrl,
-            publishedAt: publishedAt,
-            releaseNotes: releaseNotes,
-            assets: assets.map((asset) => ReleaseAsset.fromJson(asset)).toList(),
-          );
-        }
-      } else {
-        Logging.severe('Failed to check for updates: ${response.statusCode}');
-      }
-    } catch (e, stack) {
-      Logging.severe('Error checking for updates', e, stack);
-    }
-    return null;
+    final data = jsonDecode(response.body);
+    final latestVersion = data['tag_name'] as String;
+    final currentVersion = VersionInfo.fullVersionString;
+    Logging.severe('Current version: $currentVersion, Latest: $latestVersion');
+    if (!isNewerVersion(currentVersion, latestVersion)) return null;
+    return UpdateInfo(
+      latestVersion: latestVersion,
+      currentVersion: currentVersion,
+      releaseUrl: data['html_url'] as String,
+      publishedAt: DateTime.parse(data['published_at']),
+      releaseNotes: data['body'] as String? ?? '',
+      assets: [
+        for (final asset in data['assets'] as List? ?? const [])
+          ReleaseAsset.fromJson(asset),
+      ],
+    );
   }
 
-  static bool _isNewerVersion(String current, String latest) {
-    try {
-      // Remove 'v' prefix if present and split by dots
-      final currentParts = current.replaceFirst('v', '').split('.');
-      final latestParts = latest.replaceFirst('v', '').split('.');
-
-      // Pad shorter version with zeros - fix missing braces
-      final maxLength = [currentParts.length, latestParts.length].reduce((a, b) => a > b ? a : b);
-      while (currentParts.length < maxLength) {
-        currentParts.add('0');
-      }
-      while (latestParts.length < maxLength) {
-        latestParts.add('0');
-      }
-
-      for (int i = 0; i < maxLength; i++) {
-        final currentNum = int.tryParse(currentParts[i]) ?? 0;
-        final latestNum = int.tryParse(latestParts[i]) ?? 0;
-        
-        if (latestNum > currentNum) return true;
-        if (latestNum < currentNum) return false;
-      }
-      return false;
-    } catch (e) {
-      Logging.severe('Error comparing versions: $e');
-      return false;
+  /// Compares versions such as 2.0.0-1 and v2.0.1-1, number by number.
+  @visibleForTesting
+  static bool isNewerVersion(String current, String latest) {
+    List<int> numbers(String version) => [
+          for (final match in RegExp(r'\d+').allMatches(version))
+            int.parse(match[0]!),
+        ];
+    final a = numbers(current), b = numbers(latest);
+    for (var i = 0; i < a.length || i < b.length; i++) {
+      final difference =
+          (b.elementAtOrNull(i) ?? 0) - (a.elementAtOrNull(i) ?? 0);
+      if (difference != 0) return difference > 0;
     }
+    return false;
   }
 
   static OSInfo detectOS() {
@@ -91,15 +68,21 @@ class UpdateChecker {
         if (osRelease.existsSync()) {
           final content = osRelease.readAsStringSync();
           if (content.contains('fedora') || content.contains('Fedora')) {
-            return OSInfo(type: OSType.linux, name: 'Fedora Linux', packageType: 'rpm');
+            return OSInfo(
+                type: OSType.linux, name: 'Fedora Linux', packageType: 'rpm');
           } else if (content.contains('ubuntu') || content.contains('Ubuntu')) {
-            return OSInfo(type: OSType.linux, name: 'Ubuntu Linux', packageType: 'deb');
+            return OSInfo(
+                type: OSType.linux, name: 'Ubuntu Linux', packageType: 'deb');
           } else if (content.contains('debian') || content.contains('Debian')) {
-            return OSInfo(type: OSType.linux, name: 'Debian Linux', packageType: 'deb');
+            return OSInfo(
+                type: OSType.linux, name: 'Debian Linux', packageType: 'deb');
           } else if (content.contains('arch') || content.contains('Arch')) {
-            return OSInfo(type: OSType.linux, name: 'Arch Linux', packageType: 'pkg');
-          } else if (content.contains('opensuse') || content.contains('openSUSE')) {
-            return OSInfo(type: OSType.linux, name: 'openSUSE Linux', packageType: 'rpm');
+            return OSInfo(
+                type: OSType.linux, name: 'Arch Linux', packageType: 'pkg');
+          } else if (content.contains('opensuse') ||
+              content.contains('openSUSE')) {
+            return OSInfo(
+                type: OSType.linux, name: 'openSUSE Linux', packageType: 'rpm');
           }
         }
       } catch (e) {
@@ -109,59 +92,77 @@ class UpdateChecker {
     } else if (Platform.isAndroid) {
       return OSInfo(type: OSType.android, name: 'Android');
     }
-    
+
     return OSInfo(type: OSType.unknown, name: 'Unknown');
   }
 
-  static List<ReleaseAsset> getRecommendedAssets(List<ReleaseAsset> assets, OSInfo osInfo) {
+  static List<ReleaseAsset> getRecommendedAssets(
+      List<ReleaseAsset> assets, OSInfo osInfo) {
     final recommended = <ReleaseAsset>[];
-    
+
     switch (osInfo.type) {
       case OSType.windows:
         // Prefer installer, then portable
-        final installer = assets.where((a) => a.name.toLowerCase().contains('setup') || 
-                                           a.name.toLowerCase().contains('installer')).firstOrNull;
+        final installer = assets
+            .where((a) =>
+                a.name.toLowerCase().contains('setup') ||
+                a.name.toLowerCase().contains('installer'))
+            .firstOrNull;
         if (installer != null) recommended.add(installer);
-        
-        final portable = assets.where((a) => a.name.toLowerCase().contains('portable')).firstOrNull;
+
+        final portable = assets
+            .where((a) => a.name.toLowerCase().contains('portable'))
+            .firstOrNull;
         if (portable != null) recommended.add(portable);
         break;
-        
+
       case OSType.macos:
-        final dmg = assets.where((a) => a.name.toLowerCase().endsWith('.dmg')).firstOrNull;
+        final dmg = assets
+            .where((a) => a.name.toLowerCase().endsWith('.dmg'))
+            .firstOrNull;
         if (dmg != null) recommended.add(dmg);
         break;
-        
+
       case OSType.linux:
         // Recommend based on detected package type
         if (osInfo.packageType == 'deb') {
-          final deb = assets.where((a) => a.name.toLowerCase().endsWith('.deb')).firstOrNull;
+          final deb = assets
+              .where((a) => a.name.toLowerCase().endsWith('.deb'))
+              .firstOrNull;
           if (deb != null) recommended.add(deb);
         } else if (osInfo.packageType == 'rpm') {
-          final rpm = assets.where((a) => a.name.toLowerCase().endsWith('.rpm')).firstOrNull;
+          final rpm = assets
+              .where((a) => a.name.toLowerCase().endsWith('.rpm'))
+              .firstOrNull;
           if (rpm != null) recommended.add(rpm);
         }
-        
+
         // Always include AppImage as universal option
-        final appimage = assets.where((a) => a.name.toLowerCase().contains('appimage')).firstOrNull;
+        final appimage = assets
+            .where((a) => a.name.toLowerCase().contains('appimage'))
+            .firstOrNull;
         if (appimage != null) recommended.add(appimage);
-        
+
         // Include Flatpak if available
-        final flatpak = assets.where((a) => a.name.toLowerCase().contains('flatpak')).firstOrNull;
+        final flatpak = assets
+            .where((a) => a.name.toLowerCase().contains('flatpak'))
+            .firstOrNull;
         if (flatpak != null) recommended.add(flatpak);
         break;
-        
+
       case OSType.android:
-        final apk = assets.where((a) => a.name.toLowerCase().endsWith('.apk')).firstOrNull;
+        final apk = assets
+            .where((a) => a.name.toLowerCase().endsWith('.apk'))
+            .firstOrNull;
         if (apk != null) recommended.add(apk);
         break;
-        
+
       case OSType.unknown:
         // Show all assets
         recommended.addAll(assets);
         break;
     }
-    
+
     return recommended;
   }
 
@@ -222,7 +223,8 @@ class ReleaseAsset {
       name: json['name'] as String,
       downloadUrl: json['browser_download_url'] as String,
       size: json['size'] as int,
-      contentType: json['content_type'] as String? ?? 'application/octet-stream',
+      contentType:
+          json['content_type'] as String? ?? 'application/octet-stream',
     );
   }
 

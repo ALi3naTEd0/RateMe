@@ -675,7 +675,8 @@ class DatabaseHelper {
     final db = await database;
     await db.transaction((txn) async {
       final batch = txn.batch()..delete('album_order');
-      for (final (position, id) in albumIds.indexed) {
+      // Old backups can repeat an album.
+      for (final (position, id) in albumIds.toSet().indexed) {
         batch.insert('album_order', {'album_id': id, 'position': position});
       }
       await batch.commit(noResult: true);
@@ -1031,43 +1032,14 @@ class DatabaseHelper {
   // Add a new method to fix database locking issues
   Future<void> fixDatabaseLocks() async {
     try {
-      Logging.severe('Attempting to fix database locks');
-
-      // Close the current database connection
-      if (_database != null) {
-        await _database!.close();
-        _database = null;
-      }
-      // Wait a moment to ensure connection is closed
-      await Future.delayed(const Duration(milliseconds: 500));
-      // Get the database path
-      final dbPath = await getDatabasePath();
-      final dbFile = File(dbPath);
-      // Check if database exists
-      if (await dbFile.exists()) {
-        // Check for lock files
-        final journalFile = File('$dbPath-journal');
-        final walFile = File('$dbPath-wal');
-        final shmFile = File('$dbPath-shm');
-        // Delete lock files if they exist
-        if (await journalFile.exists()) {
-          Logging.severe('Removing journal file');
-          await journalFile.delete();
-        }
-        if (await walFile.exists()) {
-          Logging.severe('Removing WAL file');
-          await walFile.delete();
-        }
-        if (await shmFile.exists()) {
-          Logging.severe('Removing SHM file');
-          await shmFile.delete();
-        }
-      }
-      // Reopen the database
+      // SQLite looks after its own journal files, which can hold changes that
+      // are not in the database yet: they must never be deleted.
+      await _database?.close();
+      _database = null;
       _database = await _initDb();
-      Logging.severe('Database locks fixed and connection reopened');
+      Logging.severe('Database closed and opened again');
     } catch (e, stack) {
-      Logging.severe('Error fixing database locks', e, stack);
+      Logging.severe('Error opening the database again', e, stack);
     }
   }
 
@@ -1155,12 +1127,20 @@ class DatabaseHelper {
     return tracks;
   }
 
-  // Add a method to insert tracks for an album
-  Future<void> insertTracks(
-      String albumId, List<Map<String, dynamic>> tracks) async {
+  /// Stores the tracks of an album. With [replace], they take the place of the
+  /// ones it had. Either everything is stored or nothing is.
+  Future<void> insertTracks(String albumId, List<Map<String, dynamic>> tracks,
+      {bool replace = false,
+      Map<String, String> movedRatings = const {}}) async {
     final db = await database;
 
     await db.transaction((txn) async {
+      if (replace) {
+        await txn.delete('tracks', where: 'album_id = ?', whereArgs: [albumId]);
+      }
+      if (movedRatings.isNotEmpty) {
+        await _moveRatings(txn, albumId, movedRatings);
+      }
       for (var track in tracks) {
         // --- FIX: Ensure trackName and trackTimeMillis are mapped from possible Bandcamp keys ---
         String trackId = track['trackId']?.toString() ?? '';
@@ -1196,6 +1176,18 @@ class DatabaseHelper {
       }
     });
     Logging.severe('Inserted ${tracks.length} tracks for album $albumId');
+  }
+
+  /// Gives the ratings of some tracks to other ones, by track id. What was
+  /// rated already under the new id wins.
+  static Future<void> _moveRatings(
+      Transaction txn, String albumId, Map<String, String> moved) async {
+    for (final MapEntry(key: from, value: to) in moved.entries) {
+      await txn.update('ratings', {'track_id': to},
+          where: 'album_id = ? AND track_id = ?',
+          whereArgs: [albumId, from],
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
   }
 
   // Create tracks from rating IDs when no actual track data exists

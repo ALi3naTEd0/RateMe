@@ -9,7 +9,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'core/services/logging.dart';
 import 'core/services/theme_service.dart' as ts;
 import 'core/services/timeout_client.dart';
-import 'database/api_key_manager.dart';
 import 'database/database_helper.dart';
 import 'features/collection/collection_page.dart';
 import 'features/custom_lists/lists_page.dart';
@@ -35,7 +34,6 @@ Future<void> _start() async {
     await PreloadService.preloadEssentialSettings();
     runApp(const MyApp());
     // Initialize services
-    await ApiKeyManager.instance.initialize();
     await DatabaseHelper.initialize();
     await ts.ThemeService.initialize();
     Logging.severe('MAIN: Application initialized');

@@ -96,18 +96,30 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _importAlbum() async {
-    final album = await UserData.importAlbum();
-    final id = album?['id'] ?? album?['collectionId'];
-    if (id == null || !mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => SavedAlbumPage(albumId: '$id')),
-    );
+    try {
+      final id = await UserData.importAlbum();
+      if (id == null || !mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => SavedAlbumPage(albumId: id)),
+      );
+    } catch (e, stack) {
+      Logging.severe('Error importing an album', e, stack);
+      if (mounted) {
+        showMessage(context,
+            'The album could not be imported. Choose a file made with "Export album".');
+      }
+    }
   }
 
   Future<void> _checkForUpdates() async {
     UpdateInfo? update;
     await runTask(context, 'Looking for updates…', () async {
-      update = await UpdateChecker.checkForUpdates();
+      try {
+        update = await UpdateChecker.checkForUpdates();
+      } catch (e, stack) {
+        Logging.severe('Error checking for updates', e, stack);
+        return 'Could not check for updates. Try again later.';
+      }
       return update == null ? 'You have the latest version.' : null;
     });
     if (update != null && mounted) await _showUpdate(update!);

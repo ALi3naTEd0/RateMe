@@ -28,7 +28,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
   String note = '';
 
   List<Color> _coverColors = [];
-  Color? _chosenColor;
+  Color? chosenColor;
 
   /// Inside the theme that takes its accent from the album, so that the
   /// dialogs opened from here take it too.
@@ -87,7 +87,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
     final saved = await DatabaseHelper.instance.getDominantColor(albumId);
     final value = int.tryParse((saved ?? '').replaceFirst('#', ''), radix: 16);
     if (value != null) {
-      setState(() => _chosenColor = Color(0xFF000000 | value));
+      setState(() => chosenColor = Color(0xFF000000 | value));
     }
   }
 
@@ -101,7 +101,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
 
   /// The colour the person chose, or else the first lively one of the cover.
   Color get _color =>
-      _chosenColor ??
+      chosenColor ??
       _coverColors
           .where((color) => HSVColor.fromColor(color).saturation >= 0.3)
           .firstOrNull ??
@@ -146,21 +146,33 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
   Future<void> _editNote() async {
     final text = await showNoteDialog(_tinted.currentContext!, note);
     if (text == null || text == note) return;
-    if (text.trim().isNotEmpty) await ensureSaved();
-    await UserData.saveAlbumNote(albumId, text);
-    setState(() => note = text);
+    // Without a note there is no reason to keep the album.
+    final saved = (text.trim().isEmpty || await ensureSaved()) &&
+        await UserData.saveAlbumNote(albumId, text);
+    if (saved) {
+      setState(() => note = text);
+    } else if (mounted) {
+      showMessage(context, 'The note could not be saved.');
+    }
   }
 
   void _chooseColor() => showAlbumColorDialog(
         context,
         colors: _coverColors,
-        selected: _chosenColor,
+        selected: chosenColor,
         onSelect: (color) {
-          setState(() => _chosenColor = color);
-          DatabaseHelper.instance.saveDominantColor(
-              albumId, color == null ? '' : ColorUtility.colorToHex(color));
+          setState(() => chosenColor = color);
+          saveChosenColor();
         },
       );
+
+  /// Does nothing while the album is not in the collection.
+  Future<void> saveChosenColor() => DatabaseHelper.instance.saveDominantColor(
+      albumId,
+      switch (chosenColor) {
+        null => '',
+        final color => ColorUtility.colorToHex(color),
+      });
 
   void _share() => showShareDialog(
         _tinted.currentContext!,

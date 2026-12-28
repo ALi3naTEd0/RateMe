@@ -303,6 +303,7 @@ class DeezerService extends PlatformServiceBase {
             'trackId': track['id'],
             'trackName': track['title'],
             'trackNumber': track['track_position'] ?? tracks.length + 1,
+            'discNumber': track['disk_number'],
             'trackTimeMillis':
                 track['duration'] * 1000, // Deezer duration is in seconds
           });

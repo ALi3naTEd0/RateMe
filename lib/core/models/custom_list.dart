@@ -35,13 +35,16 @@ class CustomList {
       };
 
   factory CustomList.fromJson(Map<String, dynamic> json) {
+    // Lists from old versions can lack their dates.
+    DateTime date(String a, String b) =>
+        DateTime.tryParse('${json[a] ?? json[b]}') ?? DateTime(1);
     final list = CustomList(
-      id: json['id'],
-      name: json['name'],
+      id: '${json['id']}',
+      name: '${json['name'] ?? ''}',
       description: json['description'] ?? '',
       albumIds: List<String>.from(json['albumIds'] ?? []),
-      createdAt: DateTime.parse(json['createdAt']),
-      updatedAt: DateTime.parse(json['updatedAt']),
+      createdAt: date('createdAt', 'created_at'),
+      updatedAt: date('updatedAt', 'updated_at'),
     );
     list.cleanupAlbumIds(); // Clean IDs when loading
     return list;

@@ -1,6 +1,7 @@
 import '../../core/models/album_model.dart';
 import '../../core/services/logging.dart';
 import '../../core/services/search_service.dart';
+import '../../core/utils/text_utility.dart';
 import '../../database/database_helper.dart';
 import '../../platforms/platform_service_factory.dart';
 
@@ -63,8 +64,8 @@ Future<DateTime?> _askSource(
     if (url == null || url.isEmpty) {
       final answer = await source.search('${album.artist} ${album.name}');
       final results = answer?['results'];
-      if (results is! List || results.isEmpty) return null;
-      url = results.first[source.urlKey] as String?;
+      if (results is! List) return null;
+      url = _resultFor(album, results)?[source.urlKey] as String?;
     }
     if (url == null || url.isEmpty) return null;
 
@@ -78,4 +79,23 @@ Future<DateTime?> _askSource(
     Logging.severe('Could not get a date from ${source.service}', e, stack);
     return null;
   }
+}
+
+/// The first of [results] that is [album], if any: better with the same name
+/// than with something after it, such as "(Remastered)".
+Map? _resultFor(Album album, List<dynamic> results) {
+  String nameOf(String name) =>
+      comparableName(SearchService.removeAlbumSuffixes(name));
+  final name = nameOf(album.name);
+  Map? similar;
+  for (final result in results.whereType<Map>()) {
+    final title = '${result['collectionName'] ?? result['name'] ?? ''}';
+    final artist = '${result['artistName'] ?? result['artist'] ?? ''}';
+    final score = SearchService.calculateMatchScore(
+        album.artist, album.name, artist, title);
+    if (score < 0.7) continue;
+    if (nameOf(title) == name) return result;
+    if (nameOf(title).startsWith('$name ')) similar ??= result;
+  }
+  return similar;
 }

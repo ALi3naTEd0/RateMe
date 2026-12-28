@@ -1,130 +1,112 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import '../../database/api_key_manager.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../database/database_helper.dart';
 import '../services/logging.dart';
 import '../services/service_failure.dart';
-import 'package:sqflite/sqflite.dart';
-import '../../database/database_helper.dart';
 
-/// Class to provide API keys for various services
+/// The keys of the services that only answer to their own ones. They live in
+/// the settings table and nowhere else.
 class ApiKeys {
-  static ApiKeys? _instance;
-
-  // Default constructor is private
   ApiKeys._();
 
-  // Singleton instance
-  static ApiKeys get instance {
-    _instance ??= ApiKeys._();
-    return _instance!;
-  }
+  static Future<String?> get spotifyClientId async =>
+      (await _load('spotify'))?.$1;
 
-  // Initialize the API key manager
-  static Future<void> initialize() async {
-    await ApiKeyManager.instance.initialize();
-  }
+  static Future<String?> get spotifyClientSecret async =>
+      (await _load('spotify'))?.$2;
 
-  // SPOTIFY KEYS
+  static Future<String?> get discogsConsumerKey async =>
+      (await _load('discogs'))?.$1;
 
-  /// Get Spotify client ID
-  static Future<String?> get spotifyClientId async {
+  static Future<String?> get discogsConsumerSecret async =>
+      (await _load('discogs'))?.$2;
+
+  static Future<bool> get hasSpotifyKeys async =>
+      await _load('spotify') != null;
+
+  static Future<bool> get hasDiscogsKeys async =>
+      await _load('discogs') != null;
+
+  /// Throws when the keys cannot be stored.
+  static Future<void> saveSpotifyKeys(String id, String secret) =>
+      _replace('spotify', (id, secret));
+
+  /// Throws when the keys cannot be stored.
+  static Future<void> saveDiscogsKeys(String key, String secret) =>
+      _replace('discogs', (key, secret));
+
+  /// Throws when the keys cannot be deleted. [service] is `spotify` or
+  /// `discogs`.
+  static Future<void> forget(String service) => _replace(service, null);
+
+  /// The settings that hold the key and the secret of each service. Only the
+  /// first pair is written; the other one is from older versions.
+  static const _names = {
+    'spotify': [('spotify_client_id', 'spotify_client_secret')],
+    'discogs': [
+      ('discogs_consumer_key', 'discogs_consumer_secret'),
+      ('discogsConsumerKey', 'discogsConsumerSecret'),
+    ],
+  };
+
+  static Future<(String, String)?> _load(String service) async {
     try {
       final db = await DatabaseHelper.instance.database;
-      final result = await db.query(
-        'settings',
-        columns: ['value'],
-        where: 'key = ?',
-        whereArgs: ['spotify_client_id'],
-      );
-
-      return result.isNotEmpty ? result.first['value'] as String? : null;
-    } catch (e) {
-      Logging.severe('Error getting Spotify client ID: $e');
-      return null;
-    }
-  }
-
-  /// Get Spotify client secret
-  static Future<String?> get spotifyClientSecret async {
-    try {
-      final db = await DatabaseHelper.instance.database;
-      final result = await db.query(
-        'settings',
-        columns: ['value'],
-        where: 'key = ?',
-        whereArgs: ['spotify_client_secret'],
-      );
-
-      return result.isNotEmpty ? result.first['value'] as String? : null;
-    } catch (e) {
-      Logging.severe('Error getting Spotify client secret: $e');
-      return null;
-    }
-  }
-
-  /// Save Spotify API keys
-  static Future<void> saveSpotifyKeys(
-      String clientId, String clientSecret) async {
-    try {
-      final db = await DatabaseHelper.instance.database;
-
-      // Save client ID
-      await db.insert(
-        'settings',
-        {'key': 'spotify_client_id', 'value': clientId},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-
-      // Save client secret
-      await db.insert(
-        'settings',
-        {'key': 'spotify_client_secret', 'value': clientSecret},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-
-      // Forgets the permission obtained with the previous keys.
-      await DatabaseHelper.instance.saveSetting('spotify_access_token', '');
-      await DatabaseHelper.instance.saveSetting('spotify_token_expiry', '0');
-
-      Logging.severe('Saved Spotify API keys');
-    } catch (e) {
-      Logging.severe('Error saving Spotify API keys: $e');
-    }
-  }
-
-  /// Check if Spotify connection is working
-  static Future<bool> isSpotifyConnected() async {
-    try {
-      final clientId = await spotifyClientId;
-      final clientSecret = await spotifyClientSecret;
-
-      if (clientId == null ||
-          clientSecret == null ||
-          clientId.isEmpty ||
-          clientSecret.isEmpty) {
-        return false;
+      for (final (key, secret) in _names[service]!) {
+        final values = {
+          for (final row in await db.query('settings',
+              where: 'key IN (?, ?)', whereArgs: [key, secret]))
+            row['key']: '${row['value'] ?? ''}',
+        };
+        final pair = (values[key] ?? '', values[secret] ?? '');
+        if (pair.$1.isNotEmpty && pair.$2.isNotEmpty) return pair;
       }
-
-      // Try to get a token to verify credentials
-      final response = await http.post(
-        Uri.parse('https://accounts.spotify.com/api/token'),
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: {
-          'grant_type': 'client_credentials',
-          'client_id': clientId,
-          'client_secret': clientSecret,
-        },
-      );
-
-      return response.statusCode == 200;
-    } catch (e) {
-      Logging.severe('Error checking Spotify connection: $e');
-      return false;
+      if (!await _hasOldTable(db)) return null;
+      // Older versions had a table for them.
+      final rows = await db
+          .query('api_keys', where: 'platform = ?', whereArgs: [service]);
+      final key = '${rows.firstOrNull?['key'] ?? ''}';
+      final secret = '${rows.firstOrNull?['secret'] ?? ''}';
+      return key.isEmpty || secret.isEmpty ? null : (key, secret);
+    } catch (e, stack) {
+      Logging.severe('Error reading the $service keys', e, stack);
+      return null;
     }
   }
+
+  static Future<void> _replace(String service, (String, String)? keys) async {
+    final db = await DatabaseHelper.instance.database;
+    final hasOldTable = await _hasOldTable(db);
+    await db.transaction((txn) async {
+      final old = [
+        for (final (key, secret) in _names[service]!) ...[key, secret],
+        // The permission obtained with the previous keys.
+        if (service == 'spotify') ...[
+          'spotify_access_token',
+          'spotify_token_expiry',
+        ],
+      ];
+      for (final name in old) {
+        await txn.delete('settings', where: 'key = ?', whereArgs: [name]);
+      }
+      if (hasOldTable) {
+        await txn
+            .delete('api_keys', where: 'platform = ?', whereArgs: [service]);
+      }
+      if (keys == null) return;
+      final (key, secret) = _names[service]!.first;
+      await txn.insert('settings', {'key': key, 'value': keys.$1});
+      await txn.insert('settings', {'key': secret, 'value': keys.$2});
+    });
+  }
+
+  static Future<bool> _hasOldTable(Database db) async =>
+      (await db.query('sqlite_master',
+              where: "type = 'table' AND name = 'api_keys'"))
+          .isNotEmpty;
 
   /// Searches with these keys, since Spotify can accept keys that are not
   /// allowed to search. Throws a [ServiceFailure] when they do not work.
@@ -161,120 +143,4 @@ class ApiKeys {
   }
 
   static const _checkTime = Duration(seconds: 15);
-
-  // Add connection status methods
-
-  /// Check if Discogs connection is working
-  static Future<bool> isDiscogsConnected() async {
-    try {
-      final key = await discogsConsumerKey;
-      final secret = await discogsConsumerSecret;
-
-      if (key == null || secret == null || key.isEmpty || secret.isEmpty) {
-        return false;
-      }
-
-      // Use a simple Discogs API endpoint to test
-      final response = await http.get(
-        Uri.parse(
-            'https://api.discogs.com/database/search?q=test&key=$key&secret=$secret'),
-      );
-
-      return response.statusCode == 200;
-    } catch (e) {
-      Logging.severe('Error checking Discogs connection: $e');
-      return false;
-    }
-  }
-
-  // DISCOGS KEYS
-
-  /// Get Discogs consumer key
-  static Future<String?> get discogsConsumerKey async {
-    try {
-      final db = await DatabaseHelper.instance.database;
-      final result = await db.query(
-        'settings',
-        columns: ['value'],
-        where: 'key = ?',
-        whereArgs: ['discogs_consumer_key'],
-      );
-
-      return result.isNotEmpty ? result.first['value'] as String? : null;
-    } catch (e) {
-      Logging.severe('Error getting Discogs consumer key: $e');
-      return null;
-    }
-  }
-
-  /// Get Discogs consumer secret
-  static Future<String?> get discogsConsumerSecret async {
-    try {
-      final db = await DatabaseHelper.instance.database;
-      final result = await db.query(
-        'settings',
-        columns: ['value'],
-        where: 'key = ?',
-        whereArgs: ['discogs_consumer_secret'],
-      );
-
-      return result.isNotEmpty ? result.first['value'] as String? : null;
-    } catch (e) {
-      Logging.severe('Error getting Discogs consumer secret: $e');
-      return null;
-    }
-  }
-
-  /// Save Discogs API keys
-  static Future<void> saveDiscogsKeys(
-      String consumerKey, String consumerSecret) async {
-    try {
-      final db = await DatabaseHelper.instance.database;
-
-      // Save consumer key
-      await db.insert(
-        'settings',
-        {'key': 'discogs_consumer_key', 'value': consumerKey},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-
-      // Save consumer secret
-      await db.insert(
-        'settings',
-        {'key': 'discogs_consumer_secret', 'value': consumerSecret},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-
-      Logging.severe('Saved Discogs API keys');
-    } catch (e) {
-      Logging.severe('Error saving Discogs API keys: $e');
-    }
-  }
-
-  /// Check if Spotify keys are configured
-  static Future<bool> get hasSpotifyKeys async {
-    return await ApiKeyManager.instance.hasApiKey('spotify');
-  }
-
-  /// Check if Discogs keys are configured
-  static Future<bool> get hasDiscogsKeys async {
-    return await ApiKeyManager.instance.hasApiKey('discogs');
-  }
-
-  // Helper methods
-
-  /// Delete all API keys
-  static Future<void> deleteAllKeys() async {
-    await ApiKeyManager.instance.deleteApiKey('spotify');
-    await ApiKeyManager.instance.deleteApiKey('discogs');
-    Logging.severe('All API keys deleted');
-  }
-}
-
-class ApiEndpoints {
-  // Discogs endpoints
-  static const String discogsBaseUrl = 'https://api.discogs.com';
-  static const String discogsSearch = '/database/search';
-  static const String discogsReleases = '/releases';
-  static const String discogsMasters = '/masters';
 }

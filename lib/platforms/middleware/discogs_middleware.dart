@@ -194,7 +194,7 @@ class DiscogsMiddleware {
       // If main record has a date, evaluate its quality
       if (data['released'] != null &&
           data['released'].toString().trim().isNotEmpty) {
-        final releasedStr = data['released'].toString().trim();
+        final releasedStr = knownDate(data['released'].toString().trim());
         bestReleaseDate =
             _processDiscogsDate(releasedStr, data['year']?.toString());
 
@@ -288,7 +288,7 @@ class DiscogsMiddleware {
       if (type == 'master') {
         try {
           final versionsDataInfo = await _findBestVersionWithDate(
-              data['versions_url'], consumerKey, consumerSecret);
+              data['versions_url'], data['year'], consumerKey, consumerSecret);
 
           if (versionsDataInfo != null) {
             // Update date information
@@ -343,7 +343,8 @@ class DiscogsMiddleware {
             if (masterData['released'] != null) {
               final masterDateInfo = _evaluateDate(
                   masterData['released'].toString(),
-                  masterData['year']?.toString());
+                  masterData['year']?.toString(),
+                  data['year']);
               if (bestDateInfo == null ||
                   masterDateInfo['quality'] > bestDateInfo['quality']) {
                 bestDateInfo = masterDateInfo;
@@ -395,7 +396,8 @@ class DiscogsMiddleware {
                   if (versionData['released'] != null) {
                     final versionDateInfo = _evaluateDate(
                         versionData['released'].toString(),
-                        versionData['year']?.toString());
+                        versionData['year']?.toString(),
+                        data['year']);
 
                     if (bestDateInfo == null ||
                         versionDateInfo['quality'] > bestDateInfo['quality']) {
@@ -440,7 +442,10 @@ class DiscogsMiddleware {
 
   /// Find the best version with accurate date information
   static Future<Map<String, dynamic>?> _findBestVersionWithDate(
-      String? versionsUrl, String consumerKey, String consumerSecret) async {
+      String? versionsUrl,
+      Object? originalYear,
+      String consumerKey,
+      String consumerSecret) async {
     if (versionsUrl == null) return null;
 
     try {
@@ -535,8 +540,8 @@ class DiscogsMiddleware {
                 'Full version $versionId release date: "$releasedStr"');
 
             // Evaluate the date quality
-            final dateInfo =
-                _evaluateDate(releasedStr, fullVersionData['year']?.toString());
+            final dateInfo = _evaluateDate(
+                releasedStr, fullVersionData['year']?.toString(), originalYear);
 
             // Process tracks to check for durations
             List<Map<String, dynamic>>? versionTracks;
@@ -651,8 +656,13 @@ class DiscogsMiddleware {
     }
   }
 
+  /// Discogs writes the month or the day that it does not know as 00.
+  static String knownDate(String date) =>
+      date.replaceFirst(RegExp(r'-00.*$'), '');
+
   /// Process a date string from Discogs and return a proper ISO format date
   static String _processDiscogsDate(String rawDate, String? yearStr) {
+    rawDate = knownDate(rawDate);
     Logging.severe(
         'Processing Discogs date: "$rawDate" (year fallback: $yearStr)');
 
@@ -729,8 +739,11 @@ class DiscogsMiddleware {
     return '2000-01-01';
   }
 
-  /// Evaluate the quality of a date string (higher is better)
-  static Map<String, dynamic> _evaluateDate(String rawDate, String? yearStr) {
+  /// Evaluate the quality of a date string (higher is better). The date of an
+  /// edition from another year than [originalYear] is worth nothing.
+  static Map<String, dynamic> _evaluateDate(
+      String rawDate, String? yearStr, Object? originalYear) {
+    rawDate = knownDate(rawDate);
     String processedDate = _processDiscogsDate(rawDate, yearStr);
     int quality = 0;
 
@@ -751,6 +764,12 @@ class DiscogsMiddleware {
     } else {
       Logging.severe(
           'Date quality for "$rawDate": 0 (Could not determine proper format)');
+    }
+
+    if (originalYear is int &&
+        originalYear > 0 &&
+        !processedDate.startsWith('$originalYear-')) {
+      quality = 0;
     }
 
     return {'date': processedDate, 'quality': quality, 'original': rawDate};

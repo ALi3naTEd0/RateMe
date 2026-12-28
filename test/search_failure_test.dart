@@ -8,7 +8,6 @@ import 'package:rateme/core/api/api_keys.dart';
 import 'package:rateme/core/services/logging.dart';
 import 'package:rateme/core/services/search_service.dart';
 import 'package:rateme/core/services/service_failure.dart';
-import 'package:rateme/database/api_key_manager.dart';
 import 'package:rateme/platforms/discogs_service.dart';
 import 'package:rateme/platforms/spotify_service.dart';
 
@@ -156,8 +155,7 @@ void main() {
 
   test('Discogs tells the name an artist used on the album', () async {
     await fill();
-    await ApiKeyManager.instance.initialize();
-    await ApiKeyManager.instance.saveApiKey('discogs', 'key', 'secret');
+    await ApiKeys.saveDiscogsKeys('key', 'secret');
     final album = await _withService(
         (_) => http.Response(
             jsonEncode({

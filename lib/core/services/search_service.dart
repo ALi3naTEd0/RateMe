@@ -7,7 +7,9 @@ import 'package:intl/intl.dart'; // Add import for DateFormat
 import 'logging.dart';
 import 'service_failure.dart';
 import '../../features/platforms/platform_service.dart';
+import '../../platforms/apple_music_link.dart';
 import '../api/api_keys.dart';
+import '../utils/text_utility.dart';
 import '../../database/search_history_db.dart';
 import '../../database/database_helper.dart';
 import '../../platforms/platform_service_factory.dart';
@@ -109,113 +111,7 @@ class SearchService {
     } else if (lowerQuery.contains('discogs.com')) {
       Logging.severe(
           'URL detection in searchAlbum: Switching to Discogs for URL: $query');
-      // Extract release ID and type from URL
-      final regExp = RegExp(r'/(master|release)/(\d+)');
-      final match = regExp.firstMatch(query);
-      if (match != null && match.groupCount >= 2) {
-        final type = match.group(1);
-        final id = match.group(2);
-        Logging.severe('Detected Discogs $type ID: $id');
-        try {
-          // Fetch basic album info from Discogs API to display a proper preview
-          final apiUrl = 'https://api.discogs.com/${type}s/$id';
-
-          // Get proper credentials for the API call
-          final discogsCredentials = await _getDiscogsCredentials();
-          if (discogsCredentials == null) {
-            Logging.severe('Discogs API credentials not available');
-            throw Exception('Missing Discogs API credentials');
-          }
-
-          // Add required headers with proper credentials
-          final response = await http.get(
-            Uri.parse(apiUrl),
-            headers: {
-              'User-Agent': 'RateMe/1.0',
-              'Authorization':
-                  'Discogs key=${discogsCredentials['key']}, secret=${discogsCredentials['secret']}',
-            },
-          );
-
-          if (response.statusCode == 200) {
-            final data = jsonDecode(response.body);
-            // Extract title and artist info
-            String title = data['title'] ?? 'Unknown Album';
-            String artist = '';
-            if (type == 'master') {
-              if (data['artists'] != null && data['artists'].isNotEmpty) {
-                // FIX: Add null check for accessing array element
-                artist = data['artists']?[0]?['name'] ?? '';
-              }
-            } else {
-              artist = data['artists_sort'] ?? '';
-            }
-            if (artist.isEmpty) {
-              artist = 'Unknown Artist';
-            }
-
-            // Get artwork URL if available - with better logging
-            String artworkUrl = '';
-            if (data['images'] != null && data['images'].isNotEmpty) {
-              // FIX: Add null check for accessing array element
-              artworkUrl = data['images']?[0]?['uri'] ?? '';
-              Logging.severe('Found Discogs preview artwork URL: $artworkUrl');
-            } else {
-              Logging.severe('No images found in Discogs preview API response');
-            }
-
-            Logging.severe('Found Discogs album: $artist - $title');
-
-            // Return the album with actual data, plus a flag to indicate this is from a direct URL
-            // ENSURE BOTH artworkUrl and artworkUrl100 fields are set
-            final resultMap = {
-              'results': [
-                {
-                  'collectionId': id,
-                  'collectionName': title,
-                  'artistName': artist,
-                  'artworkUrl':
-                      artworkUrl, // Set both artwork URLs to the same value
-                  'artworkUrl100': artworkUrl,
-                  'url': query,
-                  'platform': 'discogs',
-                  'isDirectUrl':
-                      true, // Add this flag to indicate direct URL loading
-                  'requiresFullFetch':
-                      true // Add this flag to ensure tracks are fetched
-                }
-              ]
-            };
-
-            // Log the result to confirm artwork URLs are set
-            Logging.severe(
-                'Discogs preview response artworkUrl: ${resultMap['results']?[0]['artworkUrl']}');
-            Logging.severe(
-                'Discogs preview response artworkUrl100: ${resultMap['results']?[0]['artworkUrl100']}');
-
-            return resultMap;
-          } else {
-            Logging.severe('Discogs API error: ${response.statusCode}');
-          }
-        } catch (e) {
-          Logging.severe('Error fetching Discogs album data: $e');
-        }
-      }
-
-      // Fallback if API call fails
-      return {
-        'results': [
-          {
-            'collectionId': match?.group(2) ?? 'unknown',
-            'collectionName': 'Discogs Album', // Generic title
-            'artistName': 'Loading details...',
-            'artworkUrl': '', // IMPORTANT: Include both artworkUrl fields
-            'artworkUrl100': '',
-            'url': query,
-            'platform': 'discogs',
-          }
-        ]
-      };
+      return await searchDiscogs(query, throwOnFailure: throwOnFailure);
     } else if (lowerQuery.contains('music.apple.com') ||
         lowerQuery.contains('itunes.apple.com')) {
       Logging.severe(
@@ -328,51 +224,50 @@ class SearchService {
           final albumId = match.group(1);
           Logging.severe('Extracted Apple Music album ID from URL: $albumId');
           // Use the iTunes lookup API to get album details
-          final lookupUrl = Uri.parse(
-              'https://itunes.apple.com/lookup?id=$albumId&entity=song');
-          final lookupResponse = await http.get(lookupUrl);
-          if (lookupResponse.statusCode == 200) {
-            final data = jsonDecode(lookupResponse.body);
-            if (data['resultCount'] > 0) {
-              // First result is the album, others are the tracks
-              final albumInfo = data['results'][0];
-              final trackResults = data['results']
-                  .sublist(1)
-                  .where((item) => item['wrapperType'] == 'track')
-                  .toList();
-              // Format the album details
-              final album = {
-                'id': albumInfo['collectionId'],
-                'collectionId': albumInfo['collectionId'],
-                'name': albumInfo['collectionName'],
-                'collectionName': albumInfo['collectionName'],
-                'artist': albumInfo['artistName'],
-                'artistName': albumInfo['artistName'],
-                'artworkUrl':
-                    albumInfo['artworkUrl100'].replaceAll('100x100', '600x600'),
-                'artworkUrl100': albumInfo['artworkUrl100'],
-                'url': albumInfo['collectionViewUrl'],
-                'platform': 'itunes',
-                'releaseDate': albumInfo['releaseDate'],
-                'tracks': trackResults.map<Map<String, dynamic>>((track) {
-                  return {
-                    'trackId': track['trackId'],
-                    'trackName': track['trackName'],
-                    'trackNumber': track['trackNumber'],
-                    'trackTimeMillis': track['trackTimeMillis'],
-                    'artistName': track['artistName'],
-                  };
-                }).toList(),
-              };
-              // Return the single album with full details
-              Logging.severe(
-                  'Found exact Apple Music album from URL with ${trackResults.length} tracks: ${album['collectionName']}');
-              return {
-                'results': [album]
-              };
-            }
+          final lookup = await http.get(appleMusicAlbum(albumId!, query));
+          ServiceFailure.check('Apple Music', lookup);
+          final data = jsonDecode(lookup.body);
+          if (data['resultCount'] > 0) {
+            // First result is the album, others are the tracks
+            final albumInfo = data['results'][0];
+            final trackResults = data['results']
+                .sublist(1)
+                .where((item) => item['wrapperType'] == 'track')
+                .toList();
+            // Format the album details
+            final album = {
+              'id': albumInfo['collectionId'],
+              'collectionId': albumInfo['collectionId'],
+              'name': albumInfo['collectionName'],
+              'collectionName': albumInfo['collectionName'],
+              'artist': albumInfo['artistName'],
+              'artistName': albumInfo['artistName'],
+              'artworkUrl':
+                  albumInfo['artworkUrl100'].replaceAll('100x100', '600x600'),
+              'artworkUrl100': albumInfo['artworkUrl100'],
+              'url': albumInfo['collectionViewUrl'],
+              'platform': 'itunes',
+              'releaseDate': albumInfo['releaseDate'],
+              'tracks': trackResults.map<Map<String, dynamic>>((track) {
+                return {
+                  'trackId': track['trackId'],
+                  'trackName': track['trackName'],
+                  'trackNumber': track['trackNumber'],
+                  'trackTimeMillis': track['trackTimeMillis'],
+                  'artistName': track['artistName'],
+                  'discNumber': track['discNumber'],
+                };
+              }).toList(),
+            };
+            // Return the single album with full details
+            Logging.severe(
+                'Found exact Apple Music album from URL with ${trackResults.length} tracks: ${album['collectionName']}');
+            return {
+              'results': [album]
+            };
           }
         }
+        return {'results': []};
       }
       // Standard search handling for non-URL queries
       Logging.severe('Performing enhanced iTunes search for: $query');
@@ -637,17 +532,18 @@ class SearchService {
     );
     ServiceFailure.check('Spotify', albumResponse);
     final albumData = jsonDecode(albumResponse.body);
+    final songs = await _allSpotifySongs(albumData['tracks'], accessToken);
 
     // CRITICAL FIX: Add debugging for direct URL album fetching
     Logging.severe('=== SPOTIFY DIRECT URL FETCH DEBUG ===');
     Logging.severe(
       'Album: ${albumData['name']} by ${albumData['artists'][0]['name']}',
     );
-    Logging.severe('Total tracks: ${albumData['tracks']['items'].length}');
+    Logging.severe('Total tracks: ${songs.length}');
 
     // Debug first few tracks
-    for (int i = 0; i < albumData['tracks']['items'].length && i < 5; i++) {
-      final track = albumData['tracks']['items'][i];
+    for (int i = 0; i < songs.length && i < 5; i++) {
+      final track = songs[i];
       Logging.severe(
         'Direct URL Track $i: "${track['name']}" - disc_number: ${track['disc_number']}, track_number: ${track['track_number']}',
       );
@@ -668,7 +564,7 @@ class SearchService {
       'url': albumData['external_urls']['spotify'],
       'platform': 'spotify',
       'releaseDate': albumData['release_date'],
-      'tracks': albumData['tracks']['items'].map<Map<String, dynamic>>((track) {
+      'tracks': songs.map<Map<String, dynamic>>((track) {
         return {
           'trackId': track['id'],
           'trackName': track['name'],
@@ -698,6 +594,20 @@ class SearchService {
     return {
       'results': [album],
     };
+  }
+
+  /// The songs of an album, which Spotify answers in pages of 50.
+  static Future<List<dynamic>> _allSpotifySongs(
+      Map<String, dynamic> page, String accessToken) async {
+    final songs = [...page['items'] as List];
+    while (page['next'] != null) {
+      final response = await http.get(Uri.parse(page['next']),
+          headers: {'Authorization': 'Bearer $accessToken'});
+      ServiceFailure.check('Spotify', response);
+      page = jsonDecode(response.body);
+      songs.addAll(page['items'] as List);
+    }
+    return songs;
   }
 
   /// Finds in other services the album of a Spotify link. The public page of
@@ -820,73 +730,48 @@ class SearchService {
           final albumId = match.group(1);
           Logging.severe('Extracted Deezer album ID from URL: $albumId');
 
-          try {
-            // Get album details for preview
-            final albumDetailsUrl =
-                Uri.parse('https://api.deezer.com/album/$albumId');
-            final albumResponse = await http.get(albumDetailsUrl);
+          final response = await http
+              .get(Uri.parse('https://api.deezer.com/album/$albumId'));
+          ServiceFailure.check('Deezer', response);
+          final albumData = jsonDecode(response.body);
+          // Code 800 means that the album does not exist.
+          if (albumData['error']?['code'] == 800) return {'results': []};
+          _checkDeezer(albumData);
 
-            if (albumResponse.statusCode == 200) {
-              final albumData = jsonDecode(albumResponse.body);
+          // Create a complete preview of the album with basic info
+          final album = {
+            'id': albumData['id'],
+            'collectionId': albumData['id'],
+            'name': albumData['title'],
+            'collectionName': albumData['title'],
+            'artist': albumData['artist']?['name'] ?? 'Unknown Artist',
+            'artistName': albumData['artist']?['name'] ?? 'Unknown Artist',
+            // PRIORITIZE HIGHEST-RES ARTWORK: Use cover_xl first, then fallback
+            'artworkUrl': albumData['cover_xl'] ??
+                albumData['cover_big'] ??
+                albumData['cover_medium'] ??
+                albumData['cover_small'] ??
+                '',
+            'artworkUrl100': albumData['cover_xl'] ??
+                albumData['cover_big'] ??
+                albumData['cover_medium'] ??
+                albumData['cover_small'] ??
+                '',
+            'url': query,
+            'platform': 'deezer',
+            'releaseDate': albumData['release_date'] ?? 'unknown',
+            'isDirectUrl': true, // Add this flag to indicate direct URL loading
+            'useDeezerMiddleware': true // Flag for middleware processing
+          };
 
-              // Create a complete preview of the album with basic info
-              final album = {
-                'id': albumData['id'],
-                'collectionId': albumData['id'],
-                'name': albumData['title'],
-                'collectionName': albumData['title'],
-                'artist': albumData['artist']?['name'] ?? 'Unknown Artist',
-                'artistName': albumData['artist']?['name'] ?? 'Unknown Artist',
-                // PRIORITIZE HIGHEST-RES ARTWORK: Use cover_xl first, then fallback
-                'artworkUrl': albumData['cover_xl'] ??
-                    albumData['cover_big'] ??
-                    albumData['cover_medium'] ??
-                    albumData['cover_small'] ??
-                    '',
-                'artworkUrl100': albumData['cover_xl'] ??
-                    albumData['cover_big'] ??
-                    albumData['cover_medium'] ??
-                    albumData['cover_small'] ??
-                    '',
-                'url': query,
-                'platform': 'deezer',
-                'releaseDate': albumData['release_date'] ?? 'unknown',
-                'isDirectUrl':
-                    true, // Add this flag to indicate direct URL loading
-                'useDeezerMiddleware': true // Flag for middleware processing
-              };
-
-              // Return the single album with preview data
-              Logging.severe(
-                  'Found Deezer album from URL: ${album['name']} by ${album['artist']}');
-              return {
-                'results': [album]
-              };
-            } else {
-              Logging.severe('Deezer API error: ${albumResponse.statusCode}');
-            }
-          } catch (e) {
-            Logging.severe('Error fetching Deezer album preview: $e');
-          }
+          // Return the single album with preview data
+          Logging.severe(
+              'Found Deezer album from URL: ${album['name']} by ${album['artist']}');
+          return {
+            'results': [album]
+          };
         }
-
-        // If we couldn't parse the URL properly or API failed, return a generic placeholder
-        return {
-          'results': [
-            {
-              'collectionId': match?.group(1) ??
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-              'collectionName': 'Deezer Album',
-              'artistName': 'Loading details...',
-              'artworkUrl': '',
-              'artworkUrl100': '',
-              'url': query,
-              'platform': 'deezer',
-              'useDeezerMiddleware': true,
-              'isDirectUrl': true
-            }
-          ]
-        };
+        return {'results': []};
       }
 
       // Standard search for non-URL queries
@@ -897,14 +782,7 @@ class SearchService {
       final response = await http.get(url);
       ServiceFailure.check('Deezer', response);
       final data = jsonDecode(response.body);
-      if (!data.containsKey('data')) {
-        // Deezer reports its errors inside a normal answer; 4 is "too many".
-        throw ServiceFailure(
-            'Deezer',
-            data['error']?['code'] == 4
-                ? FailureKind.busy
-                : FailureKind.unavailable);
-      }
+      _checkDeezer(data);
 
       // Log the number of results we're getting
       final resultCount = data['data'].length;
@@ -966,6 +844,14 @@ class SearchService {
       Logging.severe('Error searching Deezer', e, stack);
       if (throwOnFailure) throw ServiceFailure.from('Deezer', e);
       return null;
+    }
+  }
+
+  /// Deezer reports its errors inside a normal answer; 4 is "too many".
+  static void _checkDeezer(Map<String, dynamic> answer) {
+    if (answer['error'] case final Map error) {
+      throw ServiceFailure('Deezer',
+          error['code'] == 4 ? FailureKind.busy : FailureKind.unavailable);
     }
   }
 
@@ -1144,7 +1030,8 @@ class SearchService {
       Logging.severe('Total tracks: ${data['tracks']['items'].length}');
 
       // Parse tracks with proper disc number handling
-      final tracks = data['tracks']['items'].map<Map<String, dynamic>>((track) {
+      final songs = await _allSpotifySongs(data['tracks'], accessToken);
+      final tracks = songs.map<Map<String, dynamic>>((track) {
         final discNumber = track['disc_number'] ?? 1;
 
         return {
@@ -1265,6 +1152,7 @@ class SearchService {
             'trackId': track['id'],
             'trackName': track['title'],
             'trackNumber': track['track_position'],
+            'discNumber': track['disk_number'],
             'trackTimeMillis':
                 track['duration'] * 1000, // Convert seconds to milliseconds
             'artistName': track['artist']['name'],
@@ -1348,9 +1236,8 @@ class SearchService {
       final collectionId = album['collectionId'] ?? album['id'];
       if (collectionId == null) return null;
       // Look up album and tracks
-      final url = Uri.parse(
-          'https://itunes.apple.com/lookup?id=$collectionId&entity=song');
-      final response = await http.get(url);
+      final response = await http.get(appleMusicAlbum(
+          collectionId, album['url'] ?? album['collectionViewUrl']));
       if (response.statusCode != 200) {
         throw 'iTunes API error: ${response.statusCode}';
       }
@@ -1512,103 +1399,64 @@ class SearchService {
           final id = match.group(2);
           Logging.severe('Detected Discogs $type ID: $id');
 
-          // Fetch basic album info to show a proper preview with artwork
-          try {
-            // Get proper credentials
-            final discogsCredentials = await _getDiscogsCredentials();
-            if (discogsCredentials == null) {
-              Logging.severe('Discogs API credentials not available');
-              return {'results': []};
-            }
+          final response = await http.get(
+            Uri.https('api.discogs.com', '/${type}s/$id',
+                {'key': consumerKey, 'secret': consumerSecret}),
+            headers: {'User-Agent': 'RateMe/1.0'},
+          );
+          if (response.statusCode == 404) return {'results': []};
+          ServiceFailure.check('Discogs', response);
+          final data = jsonDecode(response.body);
 
-            final consumerKey = discogsCredentials['key'];
-            final consumerSecret = discogsCredentials['secret'];
+          // Extract title and artist
+          String title = data['title'] ?? 'Discogs Album';
+          String artist = 'Unknown Artist';
 
-            // Fetch basic album info to display a proper preview
-            final apiUrl = Uri.parse(
-                'https://api.discogs.com/${type}s/$id?key=$consumerKey&secret=$consumerSecret');
-            Logging.severe('Fetching basic Discogs preview info from: $apiUrl');
-
-            final response = await http.get(
-              apiUrl,
-              headers: {'User-Agent': 'RateMe/1.0'},
-            );
-
-            if (response.statusCode == 200) {
-              final data = jsonDecode(response.body);
-
-              // Extract title and artist
-              String title = data['title'] ?? 'Discogs Album';
-              String artist = 'Unknown Artist';
-
-              if (data['artists'] != null &&
-                  data['artists'] is List &&
-                  data['artists'].isNotEmpty) {
-                artist = (data['artists'] as List)
-                    .where((a) => a['name'] != null)
-                    .map((a) => a['name'].toString())
-                    .join(', ');
-              } else if (data['artists_sort'] != null) {
-                artist = data['artists_sort'];
-              }
-
-              // Extract artwork URL - ensure we get the correct field
-              String artworkUrl = '';
-              if (data['images'] != null &&
-                  data['images'] is List &&
-                  data['images'].isNotEmpty) {
-                // Get the first image URL
-                artworkUrl = data['images'][0]['uri'] ?? '';
-                Logging.severe('Found artwork for Discogs album: $artworkUrl');
-              }
-
-              if (artworkUrl.isEmpty) {
-                Logging.severe('No artwork URL found in Discogs data');
-              }
-
-              // Create a proper preview with artwork
-              return {
-                'results': [
-                  {
-                    'collectionId': id,
-                    'collectionName': title,
-                    'artistName': artist,
-                    'artworkUrl': artworkUrl, // Set both artwork URLs
-                    'artworkUrl100': artworkUrl,
-                    'url': query,
-                    'platform': 'discogs',
-                    'isDirectUrl':
-                        true, // Add this flag to indicate direct URL loading
-                    'requiresFullFetch':
-                        true // Add this flag to ensure tracks are fetched
-                  }
-                ]
-              };
-            } else {
-              Logging.severe('Discogs API error: ${response.statusCode}');
-            }
-          } catch (e, stack) {
-            // On error, fall back to generic placeholder
-            Logging.severe('Error fetching Discogs preview', e, stack);
+          if (data['artists'] != null &&
+              data['artists'] is List &&
+              data['artists'].isNotEmpty) {
+            artist = (data['artists'] as List)
+                .where((a) => a['name'] != null)
+                .map((a) => a['name'].toString())
+                .join(', ');
+          } else if (data['artists_sort'] != null) {
+            artist = data['artists_sort'];
           }
 
-          // Create a placeholder with minimal information as fallback
+          // Extract artwork URL - ensure we get the correct field
+          String artworkUrl = '';
+          if (data['images'] != null &&
+              data['images'] is List &&
+              data['images'].isNotEmpty) {
+            // Get the first image URL
+            artworkUrl = data['images'][0]['uri'] ?? '';
+            Logging.severe('Found artwork for Discogs album: $artworkUrl');
+          }
+
+          if (artworkUrl.isEmpty) {
+            Logging.severe('No artwork URL found in Discogs data');
+          }
+
+          // Create a proper preview with artwork
           return {
             'results': [
               {
                 'collectionId': id,
-                'collectionName': 'Discogs Album',
-                'artistName': 'Loading details...',
-                'artworkUrl':
-                    '', // Ensure both artwork URLs are set consistently
-                'artworkUrl100': '',
-                'url': query,
+                'collectionName': title,
+                'artistName': artist,
+                'artworkUrl': artworkUrl, // Set both artwork URLs
+                'artworkUrl100': artworkUrl,
+                'url': 'https://www.discogs.com/$type/$id',
                 'platform': 'discogs',
-                'requiresMiddlewareProcessing': true
+                'isDirectUrl':
+                    true, // Add this flag to indicate direct URL loading
+                'requiresFullFetch':
+                    true // Add this flag to ensure tracks are fetched
               }
             ]
           };
         }
+        return {'results': []};
       }
 
       // Continue with regular search if not a URL or URL parsing failed
@@ -1759,49 +1607,11 @@ class SearchService {
 
   // Add a helper method to get Discogs credentials, similar to the Spotify one
   static Future<Map<String, String>?> _getDiscogsCredentials() async {
-    try {
-      // Try database approach first
-      final db = DatabaseHelper.instance;
-      final consumerKey = await db.getSetting('discogsConsumerKey');
-      final consumerSecret = await db.getSetting('discogsConsumerSecret');
-
-      // If found in database, use those values
-      if (consumerKey != null &&
-          consumerSecret != null &&
-          consumerKey.isNotEmpty &&
-          consumerSecret.isNotEmpty) {
-        Logging.severe('Successfully loaded Discogs credentials from database');
-        return {'key': consumerKey, 'secret': consumerSecret};
-      }
-
-      // If not found in database, fall back to ApiKeys class
-      Logging.severe(
-          'Discogs keys not found in database, trying ApiKeys class');
-
-      // Get the key and secret from ApiKeys class and wait for the Future to complete
-      final apiKeyConsumerKey = await ApiKeys.discogsConsumerKey;
-      final apiKeyConsumerSecret = await ApiKeys.discogsConsumerSecret;
-
-      if (apiKeyConsumerKey != null &&
-          apiKeyConsumerSecret != null &&
-          apiKeyConsumerKey.isNotEmpty &&
-          apiKeyConsumerSecret.isNotEmpty) {
-        Logging.severe(
-            'Successfully loaded Discogs credentials from ApiKeys class');
-
-        // Also save them to the database for future use - Fix the type mismatch by using non-nullable strings
-        await db.saveSetting('discogsConsumerKey', apiKeyConsumerKey);
-        await db.saveSetting('discogsConsumerSecret', apiKeyConsumerSecret);
-        return {'key': apiKeyConsumerKey, 'secret': apiKeyConsumerSecret};
-      }
-
-      Logging.severe(
-          'Discogs API credentials not found in either database or ApiKeys class');
-      return null;
-    } catch (e, stack) {
-      Logging.severe('Error getting Discogs credentials', e, stack);
-      return null;
-    }
+    final key = await ApiKeys.discogsConsumerKey;
+    final secret = await ApiKeys.discogsConsumerSecret;
+    return key == null || secret == null
+        ? null
+        : {'key': key, 'secret': secret};
   }
 
   /// Helper method to preprocess Bandcamp date strings into ISO 8601 format
@@ -1952,16 +1762,25 @@ class SearchService {
     final cleanTargetAlbum = removeAlbumSuffixes(targetAlbum);
     // If clean versions match exactly, short-circuit with a high score (0.95)
     if (cleanSourceAlbum.toLowerCase() == cleanTargetAlbum.toLowerCase() &&
-        _normalizeString(sourceArtist) == _normalizeString(targetArtist)) {
+        comparableName(sourceArtist) == comparableName(targetArtist)) {
       Logging.severe(
           'Album names match after removing suffixes: $cleanSourceAlbum = $cleanTargetAlbum');
       return 0.95;
     }
     // Normalize strings for comparison (lowercase, remove special chars, trim)
-    final normalizedSourceArtist = _normalizeString(sourceArtist);
-    final normalizedSourceAlbum = _normalizeString(sourceAlbum);
-    final normalizedTargetArtist = _normalizeString(targetArtist);
-    final normalizedTargetAlbum = _normalizeString(targetAlbum);
+    final normalizedSourceArtist = comparableName(sourceArtist);
+    final normalizedSourceAlbum = comparableName(sourceAlbum);
+    final normalizedTargetArtist = comparableName(targetArtist);
+    final normalizedTargetAlbum = comparableName(targetAlbum);
+    // An empty name would be found inside any other.
+    if ([
+      normalizedSourceArtist,
+      normalizedSourceAlbum,
+      normalizedTargetArtist,
+      normalizedTargetAlbum,
+    ].any((name) => name.isEmpty)) {
+      return 0;
+    }
     // Artist name matching (0.0 to 1.0)
     double artistScore = 0.0;
     if (normalizedSourceArtist == normalizedTargetArtist) {
@@ -1993,8 +1812,8 @@ class SearchService {
     // Album name matching (0.0 to 1.0)
     double albumScore = 0.0;
     // Use the already cleaned album names rather than applying the replacements again
-    final normalizedCleanSourceAlbum = _normalizeString(cleanSourceAlbum);
-    final normalizedCleanTargetAlbum = _normalizeString(cleanTargetAlbum);
+    final normalizedCleanSourceAlbum = comparableName(cleanSourceAlbum);
+    final normalizedCleanTargetAlbum = comparableName(cleanTargetAlbum);
     if (normalizedCleanSourceAlbum == normalizedCleanTargetAlbum) {
       albumScore = 1.0; // Exact match after removing EP/Single designations
       Logging.severe(
@@ -2037,18 +1856,6 @@ class SearchService {
         Logging.severe('Removed suffix from "$beforeChange" -> "$result"');
       }
     }
-    return result;
-  }
-
-  /// String normalization helper
-  static String _normalizeString(String input) {
-    if (input.isEmpty) return '';
-    // Convert to lowercase
-    String result = input.toLowerCase();
-    // Remove special characters but keep spaces
-    result = result.replaceAll(RegExp(r'[^\w\s]'), '');
-    // Remove extra whitespace
-    result.replaceAll(RegExp(r'\s+'), ' ').trim();
     return result;
   }
 

@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'dart:math' show max;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -815,70 +816,35 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
     }
   }
 
-  // Refresh platform matches method - optimized version
+  /// Searches again in every service. A saved link only changes when another
+  /// one is found.
   Future<void> _refreshPlatformMatches() async {
-    // Reset to loading state
+    final before = Map.of(_platformUrls);
+    _addSourcePlatform();
+    final toSearch = [
+      for (final platform in _supportedPlatforms)
+        if (widget.album.url.isEmpty ||
+            _platformUrls[platform] != widget.album.url)
+          platform,
+    ];
     setState(() {
       _isInitialLoading = true;
-      for (final platform in _supportedPlatforms) {
+      for (final platform in toSearch) {
         _platformLoading[platform] = true;
       }
-      _platformUrls.clear();
     });
 
-    try {
-      // Clear database entries
-      final albumId = widget.album.id.toString();
-      final db = await DatabaseHelper.instance.database;
-      await db.delete(
-        'platform_matches',
-        where: 'album_id = ?',
-        whereArgs: [albumId],
-      );
-
-      // Clear memory cache
-      for (final platform in _supportedPlatforms) {
-        final cacheKey = "${albumId}_$platform";
-        _platformUrlCache.remove(cacheKey);
-      }
-
-      // Reload everything from scratch
-      _addSourcePlatform();
-
-      // Process each platform in parallel
-      await Future.wait(_supportedPlatforms.map((platform) async {
-        // Skip if this is already the source platform
-        if (_platformUrls.containsKey(platform)) {
-          _updatePlatformLoadingState(platform, false);
-          return;
-        }
-
-        // Search for it
-        await _findMatchForPlatform(albumId, platform);
-      }));
-
-      // Show feedback
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Links updated.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      Logging.severe('Error refreshing platform matches', e);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('The links could not be updated.'),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-    } finally {
-      _markAllPlatformsLoaded();
-    }
+    final albumId = widget.album.id.toString();
+    await Future.wait(
+        toSearch.map((platform) => _findMatchForPlatform(albumId, platform)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(mapEquals(before, _platformUrls)
+          ? 'No new links found.'
+          : 'Links updated.'),
+      duration: const Duration(seconds: 2),
+    ));
+    _markAllPlatformsLoaded();
   }
 }
 

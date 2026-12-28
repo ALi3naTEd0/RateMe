@@ -37,6 +37,11 @@ class _ListPageState extends State<ListPage> {
   Future<void> _load() async {
     List<CollectionAlbum>? albums;
     try {
+      // The list can change from the page of one of its albums.
+      final saved = (await UserData.getCustomLists())
+          .where((list) => list.id == _list.id)
+          .firstOrNull;
+      if (saved != null) _list.albumIds = saved.albumIds;
       albums = await CollectionAlbum.loadList(_list.id);
     } catch (e, stack) {
       Logging.severe('Error loading the list', e, stack);
