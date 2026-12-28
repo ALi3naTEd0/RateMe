@@ -52,7 +52,7 @@ Builds:
       - mv com.ali3nated0.rateme $repo
       - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-arm"
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi
       - popd
       - mv $repo com.ali3nated0.rateme
 
@@ -92,7 +92,7 @@ Builds:
       - mv com.ali3nated0.rateme $repo
       - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-arm64"
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi
       - popd
       - mv $repo com.ali3nated0.rateme
 
@@ -132,7 +132,7 @@ Builds:
       - mv com.ali3nated0.rateme $repo
       - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-x64"
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi
       - popd
       - mv $repo com.ali3nated0.rateme
 

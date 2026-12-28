@@ -25,7 +25,8 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          # Same version as F-Droid, so both builds come out identical
+          java-version: '21'
           cache: 'gradle'
 
       - name: Configure Gradle
@@ -55,15 +56,19 @@ jobs:
           channel: 'stable'
           cache: true
 
+      # F-Droid keeps the packages here too; the path ends up inside the APK
+      - name: Keep pub packages in the project
+        run: echo "PUB_CACHE=$GITHUB_WORKSPACE/.pub-cache" >> "$GITHUB_ENV"
+
       - name: Cache pub dependencies
         uses: actions/cache@v6
         with:
           path: |
             ${{ env.PUB_CACHE }}
             .dart_tool/
-          key: pub-dependencies-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          key: pub-dependencies-android-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
-            pub-dependencies-${{ runner.os }}-
+            pub-dependencies-android-${{ runner.os }}-
 
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
