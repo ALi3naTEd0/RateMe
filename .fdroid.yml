@@ -23,7 +23,8 @@ Builds:
       - mkdir -p /home/runner/work/RateMe
       - chown -R vagrant /home/runner
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-    binary: https://github.com/ALi3naTEd0/RateMe/releases/download/v%v/RateMe_%v_armeabi-v7a.apk
+    binary: 
+      https://github.com/ALi3naTEd0/RateMe/releases/download/v%v/RateMe_%v_armeabi-v7a.apk
     srclibs:
       - flutter@stable
     rm:
@@ -63,7 +64,8 @@ Builds:
       - mkdir -p /home/runner/work/RateMe
       - chown -R vagrant /home/runner
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/ALi3naTEd0/RateMe/releases/download/v%v/RateMe_%v_arm64-v8a.apk
+    binary: 
+      https://github.com/ALi3naTEd0/RateMe/releases/download/v%v/RateMe_%v_arm64-v8a.apk
     srclibs:
       - flutter@stable
     rm:
