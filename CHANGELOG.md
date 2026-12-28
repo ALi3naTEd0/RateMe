@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Fewer Android Permissions:** The app no longer asks for access to photos, videos, music or storage; it only needs the internet.
+- **Smaller Android App:** It uses the phone's own database library instead of bundling a downloaded one.
+
 ## [2.0.0-1] - 2026-12-22
 
 ### Added

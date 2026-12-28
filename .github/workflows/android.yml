@@ -65,14 +65,8 @@ jobs:
           restore-keys: |
             pub-dependencies-${{ runner.os }}-
 
-      - name: Download Icons
-        run: |
-          mkdir -p assets
-          curl -o assets/app-icon.png https://raw.githubusercontent.com/ALi3naTEd0/RateMe/main/assets/rateme.png
-          curl -o assets/rateme.png https://raw.githubusercontent.com/ALi3naTEd0/RateMe/main/assets/rateme.png
-
       - name: Install Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Decode Keystore
         run: |
@@ -88,7 +82,7 @@ jobs:
 
       - name: Build Universal APK
         run: |
-          flutter build apk --release --no-pub --dart-define=CI=true
+          flutter build apk --release --no-pub
           mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/RateMe_${{ inputs.version || github.event.inputs.version }}.apk
 
       - name: Upload APK Artifact
@@ -106,7 +100,7 @@ jobs:
 
       - name: Build Split APKs
         run: |
-          flutter build apk --release --split-per-abi --no-pub --dart-define=CI=true
+          flutter build apk --release --split-per-abi --no-pub
 
           AAPT_PATH=$(which aapt)
           echo "Using aapt from: $AAPT_PATH"

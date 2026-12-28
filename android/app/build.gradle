@@ -37,11 +37,17 @@ android {
         // Try to set a lower minSdkVersion for better compatibility
         minSdkVersion 21 // Changed from flutter.minSdkVersion to 21 for better compatibility
         targetSdkVersion flutter.targetSdkVersion
-        versionCode 21  // Increment from 20 to 21 for version 2.0.0-1
-        versionName "2.0.0-1"
+        versionCode 22
+        versionName "2.0.1-1"
         
         // Set app name with exclamation mark
         resValue "string", "app_name", "Rate Me!"
+    }
+
+    // Google's encrypted dependency list can't be reproduced or read by F-Droid
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {

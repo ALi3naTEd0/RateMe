@@ -5,7 +5,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 license: MIT
 
 # Version information
-version: 2.0.0-1
+version: 2.0.1-1
 
 environment:
   sdk: '>=3.2.0 <4.0.0'  # Changed from 3.2.6 to 3.2.0
@@ -50,6 +50,15 @@ dev_dependencies:
 
 dependency_overrides:
   url_launcher_linux: 3.0.6  # Add this line to specify a compatible version
+
+hooks:
+  user_defines:
+    sqlite3:
+      # Android opens the database with the system's SQLite through sqflite, so
+      # the prebuilt library is only bundled on computers.
+      source:
+        android: system
+        default: sqlite3
 
 flutter_launcher_icons:
   # Global configuration (required)

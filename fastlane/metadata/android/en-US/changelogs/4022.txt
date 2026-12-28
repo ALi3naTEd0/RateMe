@@ -1,0 +1,2 @@
+* The app no longer asks for access to photos, videos, music or storage
+* Smaller download: it uses the phone's own database library
