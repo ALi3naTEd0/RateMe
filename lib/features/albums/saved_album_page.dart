@@ -149,8 +149,7 @@ class _SavedAlbumPageState extends AlbumPageState<SavedAlbumPage> {
   }
 
   Future<List<Track>> _fetchTracks(Album album, String platform) async {
-    // Bandcamp has no list of tracks to ask for.
-    if (platform == 'bandcamp' || platform == 'rateyourmusic') return [];
+    if (platform == 'rateyourmusic') return [];
     if (platform == 'spotify') {
       final answer = await SearchService.fetchAlbumTracks(_data);
       return answer == null ? [] : tracksFromAlbumData(answer);
@@ -173,8 +172,8 @@ class _SavedAlbumPageState extends AlbumPageState<SavedAlbumPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove this album?'),
-        content: Text('“${album!.name}”, its ratings and its place in your '
-            'lists will be deleted. This cannot be undone.'),
+        content: Text('“${album!.name}”, its ratings, its note and its place '
+            'in your lists will be deleted. This cannot be undone.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

@@ -2,10 +2,13 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'core/services/logging.dart';
 import 'core/services/theme_service.dart' as ts;
+import 'core/services/timeout_client.dart';
 import 'database/api_key_manager.dart';
 import 'database/database_helper.dart';
 import 'features/collection/collection_page.dart';
@@ -15,7 +18,11 @@ import 'features/preload/preload_service.dart';
 import 'features/search/search_page.dart';
 import 'features/settings/settings_page.dart';
 
-Future<void> main() async {
+/// Every request of the app goes through a client that gives up in time.
+Future<void> main() =>
+    http.runWithClient(_start, () => TimeoutClient(IOClient()));
+
+Future<void> _start() async {
   try {
     // Initialize Flutter binding
     WidgetsFlutterBinding.ensureInitialized();

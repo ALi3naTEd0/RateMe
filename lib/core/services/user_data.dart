@@ -270,15 +270,18 @@ class UserData {
         // Ensure all required fields are present in the data
         dataToStore['id'] = albumEntry['id'];
         dataToStore['collectionId'] = albumEntry['id'];
-        
+
         // Map standard field names
-        if (!dataToStore.containsKey('collectionName') && albumEntry.containsKey('name')) {
+        if (!dataToStore.containsKey('collectionName') &&
+            albumEntry.containsKey('name')) {
           dataToStore['collectionName'] = albumEntry['name'];
         }
-        if (!dataToStore.containsKey('artistName') && albumEntry.containsKey('artist')) {
+        if (!dataToStore.containsKey('artistName') &&
+            albumEntry.containsKey('artist')) {
           dataToStore['artistName'] = albumEntry['artist'];
         }
-        if (!dataToStore.containsKey('artworkUrl100') && albumEntry.containsKey('artwork_url')) {
+        if (!dataToStore.containsKey('artworkUrl100') &&
+            albumEntry.containsKey('artwork_url')) {
           dataToStore['artworkUrl100'] = albumEntry['artwork_url'];
         }
 
@@ -318,7 +321,8 @@ class UserData {
           where: 'id = ?',
           whereArgs: [albumEntry['id']],
         );
-        Logging.severe('Updated existing album: ${albumEntry['id']} in NEW FORMAT');
+        Logging.severe(
+            'Updated existing album: ${albumEntry['id']} in NEW FORMAT');
       } else {
         // Insert new album
         await db.insert('albums', albumEntry);
@@ -538,7 +542,7 @@ class UserData {
     }
   }
 
-  /// Delete album and all associated data (ratings, list relationships)
+  /// Deletes an album and everything stored about it
   static Future<bool> deleteAlbum(Map<String, dynamic> album) async {
     try {
       final db = await getDatabaseInstance();
@@ -554,36 +558,17 @@ class UserData {
 
       // Use a transaction to ensure all operations succeed or fail together
       await db.transaction((txn) async {
-        // Delete the album
-        int deleted = await txn.delete(
-          'albums',
-          where: 'id = ?',
-          whereArgs: [albumId],
-        );
-
-        // Delete any ratings associated with this album
-        int ratingsDeleted = await txn.delete(
+        for (final table in const [
           'ratings',
-          where: 'album_id = ?',
-          whereArgs: [albumId],
-        );
-
-        // Delete list relationships
-        int relationshipsDeleted = await txn.delete(
+          'tracks',
+          'album_notes',
+          'platform_matches',
           'album_lists',
-          where: 'album_id = ?',
-          whereArgs: [albumId],
-        );
-
-        // Remove from album order
-        int orderDeleted = await txn.delete(
           'album_order',
-          where: 'album_id = ?',
-          whereArgs: [albumId],
-        );
-
-        Logging.severe(
-            'Deleted: $deleted album, $ratingsDeleted ratings, $relationshipsDeleted list relationships, $orderDeleted album order entries');
+        ]) {
+          await txn.delete(table, where: 'album_id = ?', whereArgs: [albumId]);
+        }
+        await txn.delete('albums', where: 'id = ?', whereArgs: [albumId]);
       });
 
       // Verify the album was actually deleted by checking if it still exists

@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fewer Android Permissions:** The app no longer asks for access to photos, videos, music or storage; it only needs the internet.
 - **Smaller Android App:** It uses the phone's own database library instead of bundling a downloaded one.
 
+### Fixed
+
+- **Bandcamp:** Links to a single song open with that song, songs and dates are never made up when a page can't be read, and "Reload tracks" works for Bandcamp albums.
+- **Slow Connections:** The app stops waiting for a service that doesn't answer in 15 seconds.
+- **Removing Albums:** The note, tracks and links of a removed album are deleted too.
+
 ## [2.0.0-1] - 2026-12-22
 
 ### Added

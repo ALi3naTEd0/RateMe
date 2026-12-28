@@ -62,13 +62,6 @@ class BandcampService extends PlatformServiceBase {
         return metaData;
       }
 
-      // STRATEGY 5: Create placeholder tracks from page content
-      final placeholderData = _createPlaceholderTracks(html, url);
-      if (placeholderData != null) {
-        Logging.severe('BandcampService: Using placeholder tracks');
-        return placeholderData;
-      }
-
       Logging.severe('BandcampService: All extraction methods failed');
       return null;
     } catch (e, stack) {
@@ -115,7 +108,11 @@ class BandcampService extends PlatformServiceBase {
 
       dynamic tralbum;
       try {
-        tralbum = json.decode(fixedJson);
+        try {
+          tralbum = json.decode(tralbumJson);
+        } on FormatException {
+          tralbum = json.decode(fixedJson);
+        }
       } catch (e) {
         try {
           Logging.severe('First JSON parse failed, trying alternate fix');
@@ -269,8 +266,9 @@ class BandcampService extends PlatformServiceBase {
           try {
             final jsonLd = json.decode(jsonLdRaw);
 
-            // Only proceed if this is a MusicAlbum
-            if (jsonLd['@type'] == 'MusicAlbum') {
+            // The page of a single song describes the song itself
+            final isSong = jsonLd['@type'] == 'MusicRecording';
+            if (isSong || jsonLd['@type'] == 'MusicAlbum') {
               // Album-level info
               final albumTitle = jsonLd['name'] ?? '';
               final artistName = (jsonLd['byArtist'] is Map)
@@ -294,11 +292,14 @@ class BandcampService extends PlatformServiceBase {
               // --- Track extraction ---
               List<Map<String, dynamic>> tracks = [];
               // Bandcamp now uses: "track": { "@type": "ItemList", "itemListElement": [ ... ] }
-              if (jsonLd['track'] is Map &&
-                  jsonLd['track']['@type'] == 'ItemList' &&
-                  jsonLd['track']['itemListElement'] is List) {
-                final itemList = jsonLd['track']['itemListElement'];
-
+              final itemList = isSong
+                  ? [
+                      {'item': jsonLd}
+                    ]
+                  : jsonLd['track'] is Map
+                      ? jsonLd['track']['itemListElement']
+                      : null;
+              if (itemList is List) {
                 // Log only the number of tracks, not every single one
                 Logging.severe(
                     'BANDCAMP: Processing ${itemList.length} tracks');
@@ -344,6 +345,9 @@ class BandcampService extends PlatformServiceBase {
                   }
                 }
               }
+
+              // The page may still list them somewhere else
+              if (tracks.isEmpty) return null;
 
               // After processing all tracks, log summary
               Logging.severe(
@@ -577,113 +581,6 @@ class BandcampService extends PlatformServiceBase {
       return null;
     } catch (e) {
       Logging.severe('Error extracting from meta and page: $e');
-      return null;
-    }
-  }
-
-  // Create placeholder tracks as last resort
-  Map<String, dynamic>? _createPlaceholderTracks(String html, String url) {
-    try {
-      // Extract album title
-      String albumTitle = 'Unknown Album';
-      final titleMatch = RegExp(r'<title>(.*?)</title>').firstMatch(html);
-      if (titleMatch != null) {
-        albumTitle = _cleanHtml(titleMatch.group(1) ?? albumTitle);
-      }
-
-      // Extract artist (fallback to domain name)
-      String artistName = 'Unknown Artist';
-      Uri? uri = Uri.tryParse(url);
-      if (uri != null) {
-        final host = uri.host;
-        if (host.contains('bandcamp.com')) {
-          final subdomain = host.split('.').first;
-          if (subdomain != 'bandcamp') {
-            artistName = subdomain.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ' ');
-            // Convert to title case
-            artistName = artistName.split(' ').map((word) {
-              return word.isNotEmpty
-                  ? '${word[0].toUpperCase()}${word.substring(1)}'
-                  : '';
-            }).join(' ');
-          }
-        }
-      }
-
-      // Get general page content to look for possible track names
-      final bodyContent = RegExp(r'<body.*?>(.*?)</body>', dotAll: true)
-              .firstMatch(html)
-              ?.group(1) ??
-          '';
-
-      // Find all spans that might be track titles and are in a list structure
-      final possibleTrackElements = RegExp(
-              r'<(li|tr)[^>]*>.*?<(span|div)[^>]*>(.*?)</(span|div)>.*?</(li|tr)>',
-              dotAll: true)
-          .allMatches(bodyContent);
-
-      List<String> possibleTracks = [];
-      for (var match in possibleTrackElements) {
-        final content = _cleanHtml(match.group(3) ?? '');
-        if (content.isNotEmpty && content.length < 100) {
-          // Avoid large blocks of text
-          possibleTracks.add(content);
-        }
-      }
-
-      // If we can't find anything that looks like tracks, create numbered placeholders
-      if (possibleTracks.isEmpty || possibleTracks.length > 30) {
-        // If unreasonable # of tracks
-        // Try to estimate track count from page metrics
-        int estimatedTrackCount = 1;
-
-        // Look for references to track numbers
-        final trackNumberRefs =
-            RegExp(r'track\s+(\d+)', caseSensitive: false).allMatches(html);
-        if (trackNumberRefs.isNotEmpty) {
-          final maxTrack = trackNumberRefs
-              .map((m) => int.tryParse(m.group(1) ?? '1') ?? 1)
-              .reduce((a, b) => a > b ? a : b);
-          estimatedTrackCount = maxTrack;
-        } else {
-          // Default to 8 tracks for a typical album, or more if page is larger
-          estimatedTrackCount = html.length > 100000 ? 12 : 8;
-        }
-
-        // Create numbered placeholders
-        possibleTracks =
-            List.generate(estimatedTrackCount, (i) => 'Track ${i + 1}');
-      }
-
-      // Create track objects
-      final tracks = <Map<String, dynamic>>[];
-      for (int i = 0; i < possibleTracks.length; i++) {
-        tracks.add({
-          'trackId': (i + 1).toString(),
-          'trackName': possibleTracks[i],
-          'trackNumber': i + 1,
-          'trackTimeMillis': 0,
-        });
-      }
-      Logging.severe(
-          'BandcampService: Created ${tracks.length} placeholder tracks');
-
-      return {
-        'id': '',
-        'collectionId': '',
-        'name': albumTitle,
-        'collectionName': albumTitle,
-        'artist': artistName,
-        'artistName': artistName,
-        'artworkUrl': '',
-        'artworkUrl100': '',
-        'releaseDate': '',
-        'url': url,
-        'platform': 'bandcamp',
-        'tracks': tracks,
-      };
-    } catch (e) {
-      Logging.severe('Error creating placeholder tracks: $e');
       return null;
     }
   }

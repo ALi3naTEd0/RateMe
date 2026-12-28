@@ -155,7 +155,7 @@ class TrackRecoveryUtility {
         // If platform service failed, try to create tracks from scratch using album data
         final createResult = await _createTracksFromScratch(albumId, album);
         if (createResult) {
-          Logging.severe('Created placeholder tracks for album $albumId');
+          Logging.severe('Created tracks from the ratings of album $albumId');
           stats['recovered'] = (stats['recovered'] ?? 0) + 1;
         } else {
           Logging.severe('Failed to recover tracks for album $albumId');
@@ -217,14 +217,12 @@ class TrackRecoveryUtility {
     }
   }
 
-  /// Create placeholder tracks from album information
+  /// Creates the tracks that already have ratings
   static Future<bool> _createTracksFromScratch(
       String albumId, Map<String, dynamic> albumData) async {
     try {
       final db = await DatabaseHelper.instance.database;
 
-      // Try to parse album data - but don't use the result since we're just
-      // creating placeholder tracks and don't need the album object
       try {
         // Just verify we can parse it
         Album.fromJson(albumData);
@@ -244,25 +242,8 @@ class TrackRecoveryUtility {
         return tracks.isNotEmpty;
       }
 
-      // No ratings, create placeholder tracks
-      List<Map<String, dynamic>> placeholderTracks = [];
-
-      // Determine a reasonable number of tracks (8-14 is typical)
-      const defaultTrackCount = 10;
-      for (int i = 1; i <= defaultTrackCount; i++) {
-        placeholderTracks.add({
-          'trackId': 'track$i',
-          'trackName': 'Track $i',
-          'trackNumber': i,
-          'trackTimeMillis': 180000, // 3 minutes
-        });
-      }
-
-      // Insert placeholder tracks
-      await DatabaseHelper.instance.insertTracks(albumId, placeholderTracks);
-      Logging.severe(
-          'Created $defaultTrackCount placeholder tracks for album $albumId');
-      return true;
+      // Without ratings there is nothing to recover the tracks from.
+      return false;
     } catch (e) {
       Logging.severe('Error creating tracks from scratch: $e');
       return false;

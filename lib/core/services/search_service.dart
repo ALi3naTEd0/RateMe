@@ -610,7 +610,8 @@ class SearchService {
           'artist': album['artists'][0]['name'],
           'artistName': album['artists'][0]['name'],
           'artworkUrl': (album['images'] as List?)?.firstOrNull?['url'] ?? '',
-          'artworkUrl100': (album['images'] as List?)?.firstOrNull?['url'] ?? '',
+          'artworkUrl100':
+              (album['images'] as List?)?.firstOrNull?['url'] ?? '',
           'url': album['external_urls']['spotify'],
           'platform': 'spotify',
           'releaseDate': album['release_date'],
@@ -1438,49 +1439,6 @@ class SearchService {
         if (album != null) {
           Logging.severe(
               'Successfully fetched Bandcamp album: ${album.name} by ${album.artist}');
-          // Directly format the release date properly - use a default value first
-          String formattedReleaseDate = '2000-01-01T00:00:00Z';
-          try {
-            // Get the raw date string from the album
-            String rawDate = album.releaseDate.toString();
-            Logging.severe('Original Bandcamp releaseDate: $rawDate');
-            // Check if this is the October 2024 format we're having trouble with
-            if (rawDate.contains('Oct') && rawDate.contains('2024')) {
-              // Hard code the parsed date for this specific format
-              formattedReleaseDate = '2024-10-11T00:00:00Z';
-              Logging.severe(
-                  'Using hardcoded date for October 2024 album: $formattedReleaseDate');
-            }
-            // Check if this contains GMT format (like "11 Oct 2024 00:00:00 GMT")
-            else if (rawDate.contains('GMT')) {
-              final parts = rawDate.split(' ');
-              if (parts.length >= 3) {
-                final day = parts[0];
-                final month = parts[1]; // e.g., "Oct"
-                final year = parts[2]; // e.g., "2024"
-                // Convert month name to number
-                final monthNum = _convertMonthToNumber(month);
-                // Create ISO date string (YYYY-MM-DDT00:00:00Z)
-                formattedReleaseDate =
-                    '$year-$monthNum-${day.padLeft(2, '0')}T00:00:00Z';
-                Logging.severe(
-                    'Parsed Bandcamp GMT date: $formattedReleaseDate');
-              }
-            }
-            // Try to parse as normal date string
-            else if (DateTime.tryParse(rawDate) != null) {
-              formattedReleaseDate = rawDate;
-              Logging.severe(
-                  'Using rawDate as already valid ISO format: $formattedReleaseDate');
-            }
-            // Default fallback for any other format
-            else {
-              Logging.severe(
-                  'Unknown date format: $rawDate - using default date');
-            }
-          } catch (e) {
-            Logging.severe('Error formatting Bandcamp release date: $e');
-          }
           // Convert Album to the standard format expected by the app
           final result = {
             'id': album.id,
@@ -1493,7 +1451,7 @@ class SearchService {
             'artworkUrl100': album.artworkUrl,
             'url': album.url,
             'platform': 'bandcamp',
-            'releaseDate': formattedReleaseDate,
+            'releaseDate': album.releaseDate.toIso8601String(),
             'tracks': album.tracks
                 .map((track) => {
                       'trackId': track.id,
@@ -1508,19 +1466,8 @@ class SearchService {
             'results': [result]
           };
         }
-        // If direct fetch fails, return a placeholder that indicates we're trying
-        return {
-          'results': [
-            {
-              'collectionId': DateTime.now().millisecondsSinceEpoch,
-              'collectionName': 'Loading Bandcamp Album...',
-              'artistName': 'Please wait...',
-              'artworkUrl100': '',
-              'url': query,
-              'platform': 'bandcamp',
-            }
-          ]
-        };
+        // The link does not lead to an album.
+        return {'results': []};
       }
 
       // Standard message for non-URL searches
@@ -2353,24 +2300,5 @@ class SearchService {
     }
 
     return results;
-  }
-
-  // Helper method to convert month name to number
-  static String _convertMonthToNumber(String monthName) {
-    final Map<String, String> months = {
-      'Jan': '01',
-      'Feb': '02',
-      'Mar': '03',
-      'Apr': '04',
-      'May': '05',
-      'Jun': '06',
-      'Jul': '07',
-      'Aug': '08',
-      'Sep': '09',
-      'Oct': '10',
-      'Nov': '11',
-      'Dec': '12'
-    };
-    return months[monthName] ?? '01'; // Default to January if not found
   }
 }

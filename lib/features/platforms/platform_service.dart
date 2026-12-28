@@ -4,6 +4,7 @@ import 'package:html/parser.dart' show parse;
 import 'package:intl/intl.dart';
 import '../../core/models/album_model.dart';
 import '../../core/services/logging.dart';
+import '../../core/services/service_failure.dart';
 import '../../core/api/api_keys.dart';
 import '../../core/services/search_service.dart';
 import '../../database/database_helper.dart';
@@ -879,18 +880,20 @@ class PlatformService {
 
       // Fetch the album page
       final response = await http.get(Uri.parse(fixedUrl));
-      if (response.statusCode != 200) {
-        throw Exception('Failed to load Bandcamp album');
-      }
+      if (response.statusCode == 404) return null;
+      ServiceFailure.check('Bandcamp', response);
 
       final document = parse(response.body);
       var ldJsonScript =
           document.querySelector('script[type="application/ld+json"]');
-      if (ldJsonScript == null) {
-        throw Exception('Could not find album data');
+      final ldJson =
+          ldJsonScript == null ? null : jsonDecode(ldJsonScript.text);
+      // The page of a single song describes the song itself.
+      final isSong = ldJson is Map && ldJson['@type'] == 'MusicRecording';
+      if (!isSong && (ldJson is! Map || ldJson['@type'] != 'MusicAlbum')) {
+        Logging.severe('BANDCAMP: The page is not an album or a song');
+        return null;
       }
-
-      final ldJson = jsonDecode(ldJsonScript.text);
       Logging.severe('BANDCAMP: Successfully parsed JSON-LD data');
 
       // Extract artist name first - prioritize byArtist field
@@ -982,7 +985,7 @@ class PlatformService {
       } catch (e) {
         Logging.severe(
             'BANDCAMP: Using fallback date due to parsing error: $e');
-        releaseDate = DateTime.now(); // Using now() as fallback
+        releaseDate = DateTime(1); // Unknown
       }
 
       // Extract album ID with consistent generation
@@ -1001,10 +1004,12 @@ class PlatformService {
 
       // Extract tracks with improved error handling
       final List<Track> tracks = [];
-      if (ldJson['track'] != null &&
-          ldJson['track']['itemListElement'] != null) {
-        Logging.severe('BANDCAMP: Found track list in JSON-LD');
-        var trackItems = ldJson['track']['itemListElement'] as List;
+      final trackItems = isSong
+          ? [
+              {'item': ldJson}
+            ]
+          : ldJson['track']?['itemListElement'];
+      if (trackItems is List) {
         Logging.severe('BANDCAMP: Processing ${trackItems.length} tracks');
 
         for (int i = 0; i < trackItems.length; i++) {
@@ -1085,7 +1090,7 @@ class PlatformService {
       );
     } catch (e, stack) {
       Logging.severe('BANDCAMP: Error fetching album', e, stack);
-      return null;
+      rethrow;
     }
   }
 
