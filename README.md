@@ -191,22 +191,11 @@ sudo dnf install ./RateMe_2.0.0-1_x86_64.rpm
 
 #### Flatpak Installation
 
-1. Download the Flatpak package from [releases](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.flatpak)
-
-2. Install required runtime (if not already installed):
 ```bash
-flatpak install flathub org.freedesktop.Platform//26.08
+flatpak install https://ali3nated0.github.io/RateMe/rateme.flatpakref
 ```
 
-3. Install RateMe:
-```bash
-flatpak install ./RateMe_2.0.0-1.flatpak
-```
-
-4. Run RateMe:
-```bash
-flatpak run com.ali3nated0.rateme
-```
+New versions arrive with the rest of your Flatpak updates. The package in [releases](../../releases/download/v2.0.0-1/RateMe_2.0.0-1.flatpak) gets them too.
 
 ##### Uninstallation
 

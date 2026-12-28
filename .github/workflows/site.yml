@@ -1,0 +1,54 @@
+name: Publish website
+
+# The website, with the Flatpak repository of the latest release inside
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - linux/flatpak/make_repo.sh
+      - .github/workflows/site.yml
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # A release has just updated the links in main
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install Flatpak
+        run: |
+          sudo add-apt-repository -y ppa:flatpak/stable
+          sudo apt-get update
+          sudo apt-get install -y flatpak ostree
+
+      - name: Add the Flatpak repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: |
+          gpg --batch --import <<< "$FLATPAK_GPG_KEY"
+          gh release download --pattern '*.flatpak' --output rateme.flatpak
+          linux/flatpak/make_repo.sh rateme.flatpak docs https://ali3nated0.github.io/RateMe
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

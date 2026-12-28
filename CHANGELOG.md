@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Flatpak Updates:** The Flatpak can be installed with one command and gets new versions along with your other apps.
+
 ### Changed
 
 - **Fewer Android Permissions:** The app no longer asks for access to photos, videos, music or storage; it only needs the internet.

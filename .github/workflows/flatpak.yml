@@ -33,6 +33,7 @@ jobs:
           sudo apt-get install -y \
             flatpak \
             flatpak-builder \
+            ostree \
             xz-utils \
             clang \
             cmake \
@@ -134,16 +135,38 @@ jobs:
                   path: flatpak-build
           EOF
 
+      - name: Get the signing key
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: |
+          if [ -n "$FLATPAK_GPG_KEY" ]; then
+            gpg --batch --import <<< "$FLATPAK_GPG_KEY"
+          else
+            echo "::warning::FLATPAK_GPG_KEY is missing: this package is only for testing"
+            gpg --batch --passphrase '' --quick-generate-key "RateMe test" ed25519 sign never
+          fi
+          gpg --batch --export > key.gpg
+
+      # Whoever installs the bundle gets the next versions from the website
       - name: Build Flatpak Package
         run: |
+          key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
           echo "Building Flatpak..."
-          flatpak-builder --force-clean --repo=repo build-flatpak "$FLATPAK_ID.yml"
+          flatpak-builder --force-clean --gpg-sign="$key" --repo=repo build-flatpak "$FLATPAK_ID.yml"
           echo "Creating bundle..."
-          flatpak build-bundle repo RateMe_${{ inputs.version || github.event.inputs.version }}.flatpak $FLATPAK_ID
+          flatpak build-bundle \
+            --repo-url=https://ali3nated0.github.io/RateMe/flatpak/ \
+            --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
+            --gpg-keys=key.gpg \
+            repo RateMe_${{ inputs.version || github.event.inputs.version }}.flatpak $FLATPAK_ID
 
       - name: Launch the Flatpak
         run: |
-          flatpak install --user -y ./RateMe_*.flatpak
+          # Installed the way people do, from a copy of the website
+          linux/flatpak/make_repo.sh ./RateMe_*.flatpak site http://127.0.0.1:8000
+          python3 -m http.server 8000 --bind 127.0.0.1 -d site > /dev/null 2>&1 &
+          sleep 2
+          flatpak install --user -y http://127.0.0.1:8000/rateme.flatpakref
           set +e
           xvfb-run -a dbus-run-session -- timeout 20s flatpak run --env=LIBGL_ALWAYS_SOFTWARE=1 "$FLATPAK_ID" > flatpak.log 2>&1
           exit_code=$?
