@@ -188,8 +188,7 @@ class _SharedPreferencesPageState extends State<SharedPreferencesPage> {
         // Check if the widget is still mounted
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-                'No file selected for import'), // Changed from 'No se seleccionó ningún archivo...'
+            content: Text('No file selected for import'),
           ),
         );
       }

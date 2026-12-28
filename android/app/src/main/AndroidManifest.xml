@@ -9,7 +9,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
-        <!-- Asegúrate de que android:exported="true" esté presente -->
+        <!-- Launchers need android:exported="true" -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

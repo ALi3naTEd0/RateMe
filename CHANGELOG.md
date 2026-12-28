@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Backups and Import:** The order of the albums is restored from 1.0 backups, a file that isn't an album says so, and exported albums always include their songs.
 - **Colors:** Black works as the accent color, and the color chosen for a new album is kept.
 - **Saving Images:** Works on every version of Android, in the folder you choose.
+- **Flatpak:** It opens, reaches the music services and uses a supported runtime; before, files and permissions were missing.
 - **Updates:** Small updates are announced, and the app says when it could not check.
 - **Improve Covers:** Finds the blurry Deezer covers again.
 - **Slow Connections:** The app stops waiting for a service that doesn't answer in 15 seconds.

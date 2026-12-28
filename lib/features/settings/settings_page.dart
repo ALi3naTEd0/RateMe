@@ -250,11 +250,17 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: _importAlbum,
             ),
             const SettingsSection('About'),
-            SettingsRow(
-              title: 'Check for updates',
-              subtitle: 'Version ${VersionInfo.fullVersionString}',
-              onTap: _checkForUpdates,
-            ),
+            if (UpdateChecker.updatedByStore)
+              SettingsRow(
+                title: 'Version',
+                subtitle: VersionInfo.fullVersionString,
+              )
+            else
+              SettingsRow(
+                title: 'Check for updates',
+                subtitle: 'Version ${VersionInfo.fullVersionString}',
+                onTap: _checkForUpdates,
+              ),
             SettingsRow(
               title: 'Website',
               onTap: () => _openLink('https://ali3nated0.github.io/RateMe/'),

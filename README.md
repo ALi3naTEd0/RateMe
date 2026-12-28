@@ -195,7 +195,7 @@ sudo dnf install ./RateMe_2.0.0-1_x86_64.rpm
 
 2. Install required runtime (if not already installed):
 ```bash
-flatpak install flathub org.freedesktop.Platform//23.08
+flatpak install flathub org.freedesktop.Platform//26.08
 ```
 
 3. Install RateMe:

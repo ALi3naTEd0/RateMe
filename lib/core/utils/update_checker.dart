@@ -13,6 +13,10 @@ class UpdateChecker {
   static const String githubReleasesUrl =
       'https://github.com/ALi3naTEd0/RateMe/releases';
 
+  /// Flathub brings the new versions by itself.
+  static final updatedByStore =
+      Platform.environment['FLATPAK_ID'] == 'io.github.ali3nated0.RateMe';
+
   /// The newest version, or null when this is it. Throws when it is not
   /// possible to know.
   static Future<UpdateInfo?> checkForUpdates() async {

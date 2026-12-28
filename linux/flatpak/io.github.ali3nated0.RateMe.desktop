@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Rate Me!
+GenericName=Album Ratings
+Comment=Rate your favorite albums, song by song
+Exec=rateme
+Icon=io.github.ali3nated0.RateMe
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=music;album;rating;review;collection;
+StartupWMClass=io.github.ali3nated0.RateMe

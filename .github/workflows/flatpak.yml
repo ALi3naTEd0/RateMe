@@ -42,13 +42,17 @@ jobs:
             liblzma-dev \
             libstdc++-12-dev \
             libglu1-mesa \
-            imagemagick
+            librsvg2-common \
+            desktop-file-utils \
+            appstream \
+            xvfb \
+            xauth
 
       # Setup Flatpak first
       - name: Setup Flatpak
         run: |
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          sudo flatpak install -y flathub org.freedesktop.Platform//23.08 org.freedesktop.Sdk//23.08
+          sudo flatpak install -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
 
       # Then setup Flutter and build
       - name: Setup Flutter
@@ -87,73 +91,70 @@ jobs:
             flutter build linux --release --no-pub --dart-define=flutter.inspector.structuredErrors=true
           )
           
-          # Prepare icons - resize to 512x512 if needed
-          mkdir -p icons
-          convert assets/rateme.png -resize 512x512 icons/com.ali3nated0.rateme.png
-          
-          # Copy files to build directory
-          rm -rf flatpak-build
+          # The same files as in Flathub, with the ID of this package
           mkdir -p flatpak-build
-          cp -r build/linux/x64/release/bundle/* flatpak-build/
-          cp icons/com.ali3nated0.rateme.png flatpak-build/
-          
-          # Create desktop entry with correct icon name
-          cat > flatpak-build/com.ali3nated0.rateme.desktop << EOF
-          [Desktop Entry]
-          Name=Rate Me!  # Add exclamation mark here
-          Exec=rateme
-          Icon=com.ali3nated0.rateme
-          Type=Application
-          Categories=Audio;Music;
-          EOF
+          cp -r build/linux/x64/release/bundle flatpak-build/app
+          for file in desktop metainfo.xml; do
+            sed "s/io\.github\.ali3nated0\.RateMe/$FLATPAK_ID/g" \
+              "linux/flatpak/io.github.ali3nated0.RateMe.$file" > "flatpak-build/$FLATPAK_ID.$file"
+          done
+          cp assets/rateme.svg "flatpak-build/$FLATPAK_ID.svg"
+          desktop-file-validate "flatpak-build/$FLATPAK_ID.desktop"
+          appstreamcli validate --no-net linux/flatpak/*.metainfo.xml
 
       - name: Create Flatpak Manifest
         run: |
-          cat > com.ali3nated0.rateme.yml << EOF
-          app-id: com.ali3nated0.rateme
+          cat > "$FLATPAK_ID.yml" << EOF
+          app-id: $FLATPAK_ID
           runtime: org.freedesktop.Platform
-          runtime-version: '23.08'
+          runtime-version: '26.08'
           sdk: org.freedesktop.Sdk
           command: rateme
           finish-args:
+            - --share=network
             - --share=ipc
             - --socket=fallback-x11
             - --socket=wayland
             - --device=dri
-            - --filesystem=home
-            # Add share/system for glib
-            - --env=GIO_EXTRA_MODULES=/app/lib/gio/modules
+            # The collection has always been in Documents
+            - --filesystem=xdg-documents
           modules:
             - name: rateme
               buildsystem: simple
               build-commands:
-                - install -Dm755 rateme /app/bin/rateme
-                - install -d /app/lib
-                - cp -r lib/* /app/lib/
-                - install -Dm644 com.ali3nated0.rateme.desktop /app/share/applications/${FLATPAK_ID}.desktop
-                - install -Dm644 com.ali3nated0.rateme.png /app/share/icons/hicolor/512x512/apps/${FLATPAK_ID}.png
+                # The app looks for its files next to it
+                - cp -r app /app/rateme
+                - install -d /app/bin
+                - ln -s /app/rateme/rateme /app/bin/rateme
+                - install -Dm644 $FLATPAK_ID.desktop -t /app/share/applications
+                - install -Dm644 $FLATPAK_ID.metainfo.xml -t /app/share/metainfo
+                - install -Dm644 $FLATPAK_ID.svg -t /app/share/icons/hicolor/scalable/apps
               sources:
                 - type: dir
                   path: flatpak-build
-              # Add glib dependency
-              add-extensions:
-                org.freedesktop.Platform.GL:
-                  version: '23.08'
-                  directory: lib/GL
-                  subdirectories: true
-                  no-autodownload: true
-                  autodelete: false
-                org.freedesktop.Platform.Timezones:
-                  version: '23.08'
-                  directory: share/zoneinfo
           EOF
 
       - name: Build Flatpak Package
         run: |
           echo "Building Flatpak..."
-          flatpak-builder --force-clean --repo=repo build-flatpak com.ali3nated0.rateme.yml
+          flatpak-builder --force-clean --repo=repo build-flatpak "$FLATPAK_ID.yml"
           echo "Creating bundle..."
           flatpak build-bundle repo RateMe_${{ inputs.version || github.event.inputs.version }}.flatpak $FLATPAK_ID
+
+      - name: Launch the Flatpak
+        run: |
+          flatpak install --user -y ./RateMe_*.flatpak
+          set +e
+          xvfb-run -a dbus-run-session -- timeout 20s flatpak run --env=LIBGL_ALWAYS_SOFTWARE=1 "$FLATPAK_ID" > flatpak.log 2>&1
+          exit_code=$?
+          set -e
+          tail -30 flatpak.log
+          if [ "$exit_code" -ne 124 ]; then
+            echo "The app closed by itself (exit code: $exit_code)"
+            exit 1
+          fi
+          # Its database must have been created
+          find ~/.var/app/"$FLATPAK_ID" ~/Documents -name rateme.db 2>/dev/null | grep .
 
       - name: Upload Flatpak Package
         uses: actions/upload-artifact@v7

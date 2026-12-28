@@ -341,7 +341,14 @@ class DatabaseHelper {
       if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
         // For desktop apps, use app documents directory
         final appDir = await getApplicationDocumentsDirectory();
-        return join(appDir.path, 'rateme.db');
+        final path = join(appDir.path, 'rateme.db');
+        // Inside a Flatpak only its own folder is sure to be kept.
+        if (Platform.environment.containsKey('FLATPAK_ID') &&
+            !await databaseExists(path)) {
+          return join(
+              (await getApplicationSupportDirectory()).path, 'rateme.db');
+        }
+        return path;
       } else {
         // For mobile, use the default database location
         final dbPath = await getDatabasesPath();

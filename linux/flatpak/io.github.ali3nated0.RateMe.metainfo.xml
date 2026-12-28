@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ali3nated0.RateMe</id>
+  <name>Rate Me!</name>
+  <summary>Rate your favorite albums, song by song</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.ali3nated0">
+    <name>ALi3naTEd0</name>
+  </developer>
+  <description>
+    <p>Rate Me! is a personal album collection. Find an album, rate each song from 0 to 10, and the app works out the album's score.</p>
+    <ul>
+      <li>Search Apple Music and Deezer without an account, or paste an album link from Spotify, Bandcamp or Discogs</li>
+      <li>Rate song by song and write notes about each album</li>
+      <li>Keep your own lists and sort the collection by rating, artist or date</li>
+      <li>Share a rating or a list as an image</li>
+      <li>Open any album in the music service you use</li>
+      <li>Export and import the whole collection as a file</li>
+    </ul>
+    <p>Your collection stays on your device. There are no ads, accounts or trackers.</p>
+  </description>
+  <launchable type="desktop-id">io.github.ali3nated0.RateMe.desktop</launchable>
+  <url type="homepage">https://ali3nated0.github.io/RateMe/</url>
+  <url type="bugtracker">https://github.com/ALi3naTEd0/RateMe/issues</url>
+  <url type="vcs-browser">https://github.com/ALi3naTEd0/RateMe</url>
+  <url type="donation">https://github.com/sponsors/ALi3naTEd0</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#c9aefc</color>
+    <color type="primary" scheme_preference="dark">#3b1f78</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your collection</caption>
+      <image>https://raw.githubusercontent.com/ALi3naTEd0/RateMe/main/docs/images/collection.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>An album and its ratings</caption>
+      <image>https://raw.githubusercontent.com/ALi3naTEd0/RateMe/main/docs/images/album.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>A list</caption>
+      <image>https://raw.githubusercontent.com/ALi3naTEd0/RateMe/main/docs/images/list.webp</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="2.0.1" date="2026-12-28"/>
+  </releases>
+</component>
