@@ -5,6 +5,7 @@ import '../../core/models/album_model.dart';
 import '../../core/services/logging.dart';
 import '../../core/services/search_service.dart';
 import '../../core/services/user_data.dart';
+import '../../database/database_helper.dart';
 import '../../ui/widgets/page_layout.dart';
 import 'album_page_state.dart';
 
@@ -23,9 +24,16 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
   late final Map<String, dynamic> _data = {...widget.album};
   bool _saved = false;
 
+  late final Object _serviceId = _data['collectionId'] ??
+      _data['id'] ??
+      DateTime.now().millisecondsSinceEpoch;
+
   @override
-  late final String albumId =
-      '${_data['collectionId'] ?? _data['id'] ?? DateTime.now().millisecondsSinceEpoch}';
+  late final String albumId;
+
+  @override
+  Future<void> findAlbum() async => albumId = await DatabaseHelper.instance
+      .findAlbumId({..._data, 'collectionId': _serviceId});
 
   @override
   Future<void> loadAlbum({bool fresh = false}) async {
@@ -75,7 +83,7 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
     final url = first('url', 'collectionViewUrl');
     final date = first('releaseDate', 'release_date', 'releaseYear');
     return Album(
-      id: _data['collectionId'] ?? _data['id'] ?? albumId,
+      id: _serviceId,
       name: first('collectionName', 'name'),
       artist: first('artistName', 'artist'),
       artworkUrl: first('artworkUrl100', 'artworkUrl', 'artwork_url'),
@@ -96,7 +104,9 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
   @override
   Future<bool> ensureSaved() async {
     if (_saved) return true;
-    if (!await UserData.addToSavedAlbums(album!.toJson())) return false;
+    if (!await UserData.addToSavedAlbums(album!.toJson(), storedId: albumId)) {
+      return false;
+    }
     _saved = true;
     await saveChosenColor();
     return true;
@@ -301,7 +311,9 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
       );
     });
     // Keeps an album that is already in the collection up to date.
-    if (_saved) await UserData.addToSavedAlbums(album!.toJson());
+    if (_saved) {
+      await UserData.addToSavedAlbums(album!.toJson(), storedId: albumId);
+    }
 
     if (artworkUrl.isNotEmpty && !validArtworkUrl && mounted) {
       showMessage(context, 'The artwork URL is not valid.');

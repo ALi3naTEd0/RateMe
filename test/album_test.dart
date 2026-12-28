@@ -57,22 +57,23 @@ void main() {
               },
             ],
           }));
-      expect(
-          await rows(tester, "SELECT id FROM albums WHERE id='77'"), isEmpty);
+      expect(await rows(tester, "SELECT id FROM albums WHERE id='itunes:77'"),
+          isEmpty);
 
       tester.widget<Slider>(find.byType(Slider).first).onChanged!(9);
       await settle(tester);
-      expect(await rows(tester, "SELECT id FROM albums WHERE id='77'"),
+      expect(await rows(tester, "SELECT id FROM albums WHERE id='itunes:77'"),
           hasLength(1));
       expect(
-          await rows(tester, "SELECT rating FROM ratings WHERE album_id='77'"),
+          await rows(
+              tester, "SELECT rating FROM ratings WHERE album_id='itunes:77'"),
           hasLength(1));
       expect(tester.takeException(), isNull);
 
       // Opened again from the collection it looks the same.
       await tester.pumpWidget(MaterialApp(
           theme: ThemeService.darkTheme,
-          home: const SavedAlbumPage(albumId: '77')));
+          home: const SavedAlbumPage(albumId: 'itunes:77')));
       await settle(tester);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('9.00'), findsOneWidget);

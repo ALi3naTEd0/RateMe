@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../core/services/logging.dart';
 import '../../core/services/search_service.dart';
 import '../../core/services/service_failure.dart';
+import '../../core/utils/album_identity.dart';
 import '../../database/database_helper.dart';
 import '../../platforms/middleware/deezer_middleware.dart';
 import '../../platforms/middleware/discogs_middleware.dart';
@@ -46,7 +47,7 @@ class _SearchPageState extends State<SearchPage> {
 
   SearchPlatform _service = SearchPlatform.itunes;
   List<Map<String, dynamic>> _results = [];
-  Map<String, CollectionAlbum> _savedById = {};
+  Map<String, CollectionAlbum> _savedByIdentity = {};
   Map<String, CollectionAlbum> _savedByName = {};
   bool _loading = false;
 
@@ -89,7 +90,7 @@ class _SearchPageState extends State<SearchPage> {
       final albums = await CollectionAlbum.loadAll();
       if (!mounted) return;
       setState(() {
-        _savedById = {for (final album in albums) album.id: album};
+        _savedByIdentity = {for (final album in albums) album.identity: album};
         _savedByName = {
           for (final album in albums)
             if (_year(album.releaseDate).isNotEmpty)
@@ -122,7 +123,7 @@ class _SearchPageState extends State<SearchPage> {
 
   /// The album already in the collection, even if it came from other service.
   CollectionAlbum? _savedMatch(Map<String, dynamic> album) =>
-      _savedById['${album['collectionId'] ?? album['id']}'] ??
+      _savedByIdentity[albumIdentity(album)] ??
       (_year(_dateOf(album)).isEmpty
           ? null
           : _savedByName[

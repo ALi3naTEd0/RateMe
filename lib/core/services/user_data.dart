@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart'; // Add this import for Sqflite
 import '../models/album_model.dart';
 import 'logging.dart';
 import '../models/custom_list.dart';
+import '../utils/album_identity.dart';
 import '../../database/database_helper.dart';
 import '../../database/migration_utility.dart';
 
@@ -162,8 +163,9 @@ class UserData {
 
   // ALBUM METHODS
 
-  /// Add an album to the saved albums list
-  static Future<bool> addToSavedAlbums(Map<String, dynamic> album) async {
+  /// Add an album to the saved albums list, under [storedId] when it is known
+  static Future<bool> addToSavedAlbums(Map<String, dynamic> album,
+      {String? storedId}) async {
     try {
       Logging.severe(
           'Preparing album for saving: ${album['name'] ?? album['collectionName']}');
@@ -181,11 +183,7 @@ class UserData {
       // Create a compatible album entry
       final albumEntry = <String, dynamic>{};
 
-      // Handle ID field correctly
-      final id = album['id'] ?? album['collectionId'];
-      if (id != null) {
-        albumEntry['id'] = id.toString();
-      }
+      albumEntry['id'] = storedId ?? await dbHelper.findAlbumId(album);
 
       // Map common fields
       final compatibleFields = [
@@ -256,9 +254,6 @@ class UserData {
         albumEntry['name'] = album['collectionName'];
       }
 
-      // Make sure the album ID is ready for database
-      albumEntry['id'] = albumEntry['id'].toString();
-
       // CRITICAL FIX: ALWAYS save in NEW FORMAT with format_version: 2
       if (columnNames.contains('data')) {
         // Create a deep copy of the album to modify
@@ -268,8 +263,8 @@ class UserData {
         dataToStore['format_version'] = 2;
 
         // Ensure all required fields are present in the data
-        dataToStore['id'] = albumEntry['id'];
-        dataToStore['collectionId'] = albumEntry['id'];
+        dataToStore['id'] = serviceAlbumId(albumEntry['id']);
+        dataToStore['collectionId'] = dataToStore['id'];
 
         // Map standard field names
         if (!dataToStore.containsKey('collectionName') &&
@@ -362,135 +357,6 @@ class UserData {
         await dbHelper.insertTracks(albumEntry['id'].toString(), tracks);
         Logging.severe(
             'Saved ${tracks.length} tracks for album ${albumEntry['id']}');
-      }
-
-      return true;
-    } catch (e, stack) {
-      Logging.severe('Error saving album', e, stack);
-      return false;
-    }
-  }
-
-  /// Save an album to the database (add or update)
-  static Future<bool> saveAlbum(Map<String, dynamic> album) async {
-    try {
-      final albumName =
-          album['name'] ?? album['collectionName'] ?? 'Unknown Album';
-      Logging.severe('Preparing album for saving: $albumName');
-
-      await initializeDatabase();
-      final db = await getDatabaseInstance();
-
-      // Check database schema to determine available columns
-      final tableInfo = await db.rawQuery("PRAGMA table_info(albums)");
-      Logging.severe(
-          'Album table columns: ${tableInfo.map((row) => row['name']).toList()}');
-
-      // Build insert data using only columns that exist in the schema
-      Map<String, dynamic> insertData = {};
-
-      // Required ID field (ensure it's a string)
-      insertData['id'] = (album['id'] ?? album['collectionId']).toString();
-
-      // Determine compatible fields based on schema
-      final columnNames =
-          tableInfo.map((col) => col['name'].toString()).toSet();
-      Logging.severe(
-          'Saving album with compatible fields: ${columnNames.join(', ')}');
-
-      // Add fields that are present in both the album and the schema
-      if (columnNames.contains('name')) {
-        insertData['name'] =
-            album['name'] ?? album['collectionName'] ?? 'Unknown Album';
-      }
-      if (columnNames.contains('artist')) {
-        insertData['artist'] =
-            album['artist'] ?? album['artistName'] ?? 'Unknown Artist';
-      }
-      if (columnNames.contains('artworkUrl')) {
-        insertData['artworkUrl'] =
-            album['artworkUrl'] ?? album['artworkUrl100'] ?? '';
-      }
-      if (columnNames.contains('platform')) {
-        insertData['platform'] = album['platform'] ?? 'unknown';
-      }
-      if (columnNames.contains('url')) {
-        insertData['url'] = album['url'] ?? album['collectionViewUrl'] ?? '';
-      }
-
-      // Improved release date handling - normalize format before storage
-      if (columnNames.contains('releaseDate') ||
-          columnNames.contains('release_date')) {
-        String? formattedDate;
-        final releaseDate = album['releaseDate'];
-
-        if (releaseDate != null) {
-          if (releaseDate is DateTime) {
-            formattedDate = releaseDate.toIso8601String();
-          } else if (releaseDate is String) {
-            // Ensure it's a valid date string
-            try {
-              final date = DateTime.parse(releaseDate);
-              formattedDate = date.toIso8601String();
-            } catch (e) {
-              Logging.severe('Error formatting release date: $e');
-            }
-          }
-        }
-
-        // Use the appropriate column name based on schema
-        if (formattedDate != null) {
-          if (columnNames.contains('releaseDate')) {
-            insertData['releaseDate'] = formattedDate;
-          }
-          if (columnNames.contains('release_date')) {
-            insertData['release_date'] = formattedDate;
-          }
-        }
-      }
-
-      if (columnNames.contains('data')) {
-        // Convert entire album data to JSON string including tracks
-        // Make sure we include tracks data for Deezer albums
-        Map<String, dynamic> albumData = Map<String, dynamic>.from(album);
-
-        // Special handling for Deezer albums to ensure release date is preserved
-        if (albumData['platform']?.toString().toLowerCase() == 'deezer' &&
-            albumData['releaseDate'] != null) {
-          Logging.severe(
-              'Ensuring Deezer releaseDate is preserved in data field: ${albumData['releaseDate']}');
-        }
-
-        // Ensure tracks are included in the saved data
-        if (albumData['tracks'] != null) {
-          // Keep tracks data as is
-          Logging.severe(
-              'Saving album with ${albumData['tracks'].length} tracks');
-        }
-
-        insertData['data'] = jsonEncode(albumData);
-      }
-
-      // Check if album already exists
-      final List<Map<String, dynamic>> existingAlbums = await db.query(
-        'albums',
-        where: 'id = ?',
-        whereArgs: [insertData['id']],
-      );
-
-      if (existingAlbums.isEmpty) {
-        // Insert new album
-        await db.insert('albums', insertData);
-        Logging.severe('Inserted new album: ${insertData['id']}');
-      } else {
-        // Update existing album
-        await db.update(
-          'albums',
-          insertData,
-          where: 'id = ?',
-          whereArgs: [insertData['id']],
-        );
-        Logging.severe('Updated existing album: ${insertData['id']}');
       }
 
       return true;
@@ -1074,10 +940,12 @@ class UserData {
     if (id.isEmpty || name is! String) {
       throw const FormatException('Not an album');
     }
-    if (!await addToSavedAlbums(album)) {
+    final storedId =
+        await DatabaseHelper.instance.findAlbumId(album, keepId: true);
+    if (!await addToSavedAlbums(album, storedId: storedId)) {
       throw StateError('The album was not saved');
     }
-    return id;
+    return storedId;
   }
 
   /// Export album to JSON file

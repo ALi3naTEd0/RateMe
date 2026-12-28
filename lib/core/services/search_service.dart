@@ -9,6 +9,7 @@ import 'service_failure.dart';
 import '../../features/platforms/platform_service.dart';
 import '../../platforms/apple_music_link.dart';
 import '../api/api_keys.dart';
+import '../utils/album_identity.dart';
 import '../utils/text_utility.dart';
 import '../../database/search_history_db.dart';
 import '../../database/database_helper.dart';
@@ -860,8 +861,8 @@ class SearchService {
     try {
       Logging.severe('Updating artwork for Deezer album ID: $albumId');
 
-      final albumDetailsUrl =
-          Uri.parse('https://api.deezer.com/album/$albumId');
+      final albumDetailsUrl = Uri.parse(
+          'https://api.deezer.com/album/${serviceAlbumId(albumId)}');
       final albumResponse = await http.get(albumDetailsUrl);
 
       if (albumResponse.statusCode == 200) {

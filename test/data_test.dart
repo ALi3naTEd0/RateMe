@@ -193,7 +193,8 @@ void main() {
       expect(await page.ensureSaved(), isTrue);
     });
     final saved =
-        (await rows(tester, "SELECT * FROM albums WHERE id = '77'")).single;
+        (await rows(tester, "SELECT * FROM albums WHERE id = 'itunes:77'"))
+            .single;
     expect('${saved['dominant_color']}'.toLowerCase(), contains('123456'));
     expect(saved['release_date'], startsWith('1981-12-01'));
   });

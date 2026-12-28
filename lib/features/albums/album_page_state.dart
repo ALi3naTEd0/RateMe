@@ -37,8 +37,10 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
   /// Changes are written one after another, in the order they were made.
   Future<void> _pending = Future.value();
 
-  /// The id the album is stored under.
+  /// The id the album is stored under, known once [findAlbum] is done.
   String get albumId;
+
+  Future<void> findAlbum() async {}
 
   /// Loads the album, its tracks and its ratings. [fresh] asks the service
   /// again instead of trusting what is stored.
@@ -70,6 +72,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
 
   Future<void> _start() async {
     try {
+      await findAlbum();
       await Future.wait([loadAlbum(), _loadNote(), _loadChosenColor()]);
     } catch (e, stack) {
       Logging.severe('Error opening the album', e, stack);
@@ -231,7 +234,7 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
     String? url;
     try {
       url = await DeezerMiddleware.fetchCoverArtWithFallback(
-          albumId, album!.name, album!.artist);
+          '${album!.id}', album!.name, album!.artist);
     } catch (e, stack) {
       Logging.severe('Error looking for the cover', e, stack);
     }
@@ -382,7 +385,10 @@ abstract class AlbumPageState<T extends StatefulWidget> extends State<T> {
             // Lines the icons up with the text.
             offset: const Offset(-8, 0),
             child: PlatformMatchWidget(
-                album: album, showTitle: false, buttonSize: 44),
+                album: album,
+                albumId: albumId,
+                showTitle: false,
+                buttonSize: 44),
           ),
           const SizedBox(height: 12),
           OutlinedButton(

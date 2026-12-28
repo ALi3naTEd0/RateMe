@@ -8,6 +8,7 @@ import 'database_helper.dart'; // Add database helper import
 import '../core/models/album_model.dart';
 import '../core/services/logging.dart';
 import '../core/services/theme_service.dart';
+import '../core/utils/album_identity.dart';
 
 /// Tool for converting old backup files to new model format
 class BackupConverter {
@@ -938,6 +939,10 @@ class BackupConverter {
       // Track what we've imported
       final stats = <String, int>{};
 
+      // Where the albums of the backup are stored, by their id in it.
+      final storedIds = <String, String>{};
+      String stored(String id) => storedIds[id] ?? id;
+
       // 1. Import albums
       if (data.containsKey('saved_albums')) {
         final List<dynamic> albumJsons = data['saved_albums'];
@@ -951,7 +956,11 @@ class BackupConverter {
 
             // Convert to Album object and save
             final album = Album.fromJson(albumData);
-            await db.insertAlbum(album);
+            final id = await db.insertAlbum(album);
+            // An old backup can have two albums with the same number, and
+            // the rest of it does not tell them apart.
+            storedIds.putIfAbsent(
+                '${albumData['id'] ?? albumData['collectionId']}', () => id);
             albumCount++;
           } catch (e) {
             Logging.severe('Error importing album: $e');
@@ -966,7 +975,7 @@ class BackupConverter {
       int ratingCount = 0;
       for (final key in data.keys) {
         if (key.startsWith('saved_ratings_')) {
-          final albumId = key.replaceFirst('saved_ratings_', '');
+          final albumId = stored(key.replaceFirst('saved_ratings_', ''));
           final List<dynamic> ratingJsons = data[key];
 
           for (final ratingJson in ratingJsons) {
@@ -1052,7 +1061,7 @@ class BackupConverter {
                 'Processed custom list "${list['name']}" with ${albumIds.length} albums');
 
             // Add albumIds back to the list object (ensuring it's a proper List<String>)
-            list['albumIds'] = albumIds;
+            list['albumIds'] = albumIds.map(stored).toList();
 
             // Use the enhanced insertCustomList method which handles transaction and relationships
             await db.insertCustomList(list);
@@ -1071,7 +1080,7 @@ class BackupConverter {
       }
 
       // 4. Import album order
-      final albumIds = _savedOrder(data).map((id) => '$id').toList();
+      final albumIds = _savedOrder(data).map((id) => stored('$id')).toList();
       if (albumIds.isNotEmpty) {
         await db.saveAlbumOrder(albumIds);
         stats['album_order'] = albumIds.length;
@@ -1190,13 +1199,28 @@ class BackupConverter {
 
       await db.transaction((txn) async {
         final batch = txn.batch();
+
+        // The number of an album of the backup can belong to an album of
+        // another service here. Then it gets another id, and so does all that
+        // the backup has about it.
+        final identities = {
+          for (final row
+              in await txn.query('albums', columns: ['id', 'platform', 'url']))
+            '${row['id']}': albumIdentity(row),
+        };
+        final storedIds = <String, String>{};
+        String stored(Object? id) => storedIds['$id'] ?? '$id';
+
         void put(String table, Map<String, Object?> row) => batch
             .insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
 
         for (final album in _rows(backup, 'albums')) {
           final row = _albumRow(album);
-          put('albums', row);
-          for (final track in _trackRows(row['id'] as String, album)) {
+          final id = storedAlbumId(row, identities, keepId: true);
+          identities[id] = albumIdentity(row);
+          storedIds.putIfAbsent('${row['id']}', () => id);
+          put('albums', {...row, 'id': id});
+          for (final track in _trackRows(id, album)) {
             put('tracks', track);
           }
         }
@@ -1209,7 +1233,7 @@ class BackupConverter {
             continue;
           }
           put('ratings', {
-            'album_id': row['album_id'].toString(),
+            'album_id': stored(row['album_id']),
             'track_id': row['track_id'].toString(),
             'rating': rating,
             'timestamp': row['timestamp'] ?? DateTime.now().toIso8601String(),
@@ -1247,7 +1271,7 @@ class BackupConverter {
           for (final (position, albumId) in albumIds.indexed) {
             put('album_lists', {
               'list_id': listId,
-              'album_id': albumId,
+              'album_id': stored(albumId),
               'position': position,
             });
           }
@@ -1258,8 +1282,9 @@ class BackupConverter {
           ('album_order', 'album_id'),
           ('custom_list_order', 'list_id'),
         ]) {
-          final imported = _ids(backup[table], column);
+          var imported = _ids(backup[table], column);
           if (imported.isEmpty) continue;
+          if (column == 'album_id') imported = imported.map(stored).toList();
           final current = await txn.query(table, orderBy: 'position ASC');
           batch.delete(table);
           for (final (position, id)
@@ -1272,7 +1297,11 @@ class BackupConverter {
             in _plainTables.entries) {
           for (final row in _rows(backup, table)) {
             if (row[columns.first] == null) continue;
-            put(table, {for (final column in columns) column: row[column]});
+            put(table, {
+              for (final column in columns)
+                column:
+                    column == 'album_id' ? stored(row[column]) : row[column],
+            });
           }
         }
 

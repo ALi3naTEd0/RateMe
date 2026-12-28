@@ -276,6 +276,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: PlatformMatchWidget(
+              albumId: '1',
               album: _album('Zebra', 'Beta',
                   url: 'https://www.deezer.com/album/1')),
         ),

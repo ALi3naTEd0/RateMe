@@ -8,6 +8,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path_provider/path_provider.dart';
 import '../core/services/logging.dart';
 import '../core/models/album_model.dart';
+import '../core/utils/album_identity.dart';
 import '../platforms/platform_service_factory.dart';
 
 class DatabaseHelper {
@@ -575,12 +576,35 @@ class DatabaseHelper {
   }
 
   // Album methods
-  Future<void> insertAlbum(Album album) async {
+
+  /// The id under which [album] is stored, or would be.
+  /// See [storedAlbumId] for [keepId].
+  Future<String> findAlbumId(Map<String, Object?> album,
+      {bool keepId = false}) async {
+    final identity = albumIdentity(album);
+    final db = await database;
+    final rows = await db.query(
+      'albums',
+      columns: ['id', 'platform', 'url'],
+      where: 'id IN (?, ?)',
+      whereArgs: [identity, serviceAlbumId(identity)],
+    );
+    return storedAlbumId(
+        album, {for (final row in rows) '${row['id']}': albumIdentity(row)},
+        keepId: keepId);
+  }
+
+  /// Saves an album read from a file and returns the id it is stored under,
+  /// which is another one when its own belongs to an album of another service.
+  Future<String> insertAlbum(Album album) async {
+    final id = await findAlbumId(
+        {'id': album.id, 'platform': album.platform, 'url': album.url},
+        keepId: true);
     final db = await database;
     await db.insert(
       'albums',
       {
-        'id': album.id.toString(),
+        'id': id,
         'name': album.name,
         'artist': album.artist,
         'artwork_url': album.artworkUrl, // <-- fix column name
@@ -592,6 +616,7 @@ class DatabaseHelper {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    return id;
   }
 
   Future<Album?> getAlbum(String id) async {

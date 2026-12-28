@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import '../../core/utils/album_identity.dart';
 import '../../database/database_helper.dart';
 
 /// The few fields the app needs to show a saved album in a grid or a list.
 class CollectionAlbum {
   final String id;
+
+  /// See [albumIdentity].
+  final String identity;
   final String name;
   final String artist;
   final String artworkUrl;
@@ -18,6 +22,7 @@ class CollectionAlbum {
 
   const CollectionAlbum({
     required this.id,
+    required this.identity,
     required this.name,
     required this.artist,
     this.artworkUrl = '',
@@ -44,6 +49,7 @@ class CollectionAlbum {
     final db = await DatabaseHelper.instance.database;
     final rows = await db.rawQuery('''
       SELECT a.id, a.name, a.artist, a.artwork_url, a.release_date,
+             a.platform, a.url,
              r.average, r.last_rated
       FROM albums a
       LEFT JOIN (
@@ -61,6 +67,7 @@ class CollectionAlbum {
       for (final row in rows)
         CollectionAlbum(
           id: '${row['id']}',
+          identity: albumIdentity(row),
           name: '${row['name'] ?? 'Unknown Album'}',
           artist: '${row['artist'] ?? 'Unknown Artist'}',
           artworkUrl: switch (row['artwork_url']) {

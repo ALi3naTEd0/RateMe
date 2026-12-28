@@ -36,6 +36,8 @@ class MigrationUtility {
       final prefs = await SharedPreferences.getInstance();
       final stats = <String, int>{};
       final db = DatabaseHelper.instance;
+      // Where each album is stored, by the id it had.
+      final storedIds = <String, String>{};
 
       // 1. Migrate albums
       progressCallback?.call('Migrating albums...', 0.2);
@@ -43,6 +45,7 @@ class MigrationUtility {
         prefs,
         db,
         stats,
+        storedIds,
         (processed, total) {
           final progress = total > 0 ? processed / total : 0.0;
           progressCallback?.call('Migrating albums...', 0.2 + (progress * 0.3));
@@ -51,15 +54,15 @@ class MigrationUtility {
 
       // 2. Migrate ratings
       progressCallback?.call('Migrating ratings...', 0.5);
-      await _migrateRatings(prefs, db, stats);
+      await _migrateRatings(prefs, db, stats, storedIds);
 
       // 3. Migrate custom lists
       progressCallback?.call('Migrating lists...', 0.7);
-      await _migrateLists(prefs, db, stats);
+      await _migrateLists(prefs, db, stats, storedIds);
 
       // 4. Migrate album order
       progressCallback?.call('Migrating album order...', 0.8);
-      await _migrateAlbumOrder(prefs, db, stats);
+      await _migrateAlbumOrder(prefs, db, stats, storedIds);
 
       // 5. Migrate settings
       progressCallback?.call('Migrating settings...', 0.9);
@@ -83,6 +86,7 @@ class MigrationUtility {
       SharedPreferences prefs,
       DatabaseHelper db,
       Map<String, int> stats,
+      Map<String, String> storedIds,
       Function(int processedCount, int totalCount)? progressCallback) async {
     Logging.severe('Migrating albums');
 
@@ -107,7 +111,8 @@ class MigrationUtility {
         final album = Album.fromLegacy(albumJson);
 
         // Save to database - fixed void result usage
-        await db.insertAlbum(album);
+        final id = await db.insertAlbum(album);
+        storedIds.putIfAbsent('${album.id}', () => id);
 
         // Update progress
         progressCallback?.call(i + 1, totalAlbums);
@@ -132,8 +137,11 @@ class MigrationUtility {
   }
 
   /// Migrate ratings
-  static Future<void> _migrateRatings(SharedPreferences prefs,
-      DatabaseHelper db, Map<String, int> stats) async {
+  static Future<void> _migrateRatings(
+      SharedPreferences prefs,
+      DatabaseHelper db,
+      Map<String, int> stats,
+      Map<String, String> storedIds) async {
     Logging.severe('Migrating ratings');
 
     int totalRatings = 0;
@@ -147,7 +155,8 @@ class MigrationUtility {
     for (String key in ratingKeys) {
       try {
         // Extract album ID from key
-        final albumId = key.replaceFirst('saved_ratings_', '');
+        final oldId = key.replaceFirst('saved_ratings_', '');
+        final albumId = storedIds[oldId] ?? oldId;
 
         // Get ratings for this album
         final ratingsList = prefs.getStringList(key) ?? [];
@@ -181,7 +190,7 @@ class MigrationUtility {
 
   /// Migrate custom lists
   static Future<void> _migrateLists(SharedPreferences prefs, DatabaseHelper db,
-      Map<String, int> stats) async {
+      Map<String, int> stats, Map<String, String> storedIds) async {
     try {
       Logging.severe('Migrating custom lists');
 
@@ -239,7 +248,7 @@ class MigrationUtility {
                 'album_lists',
                 {
                   'list_id': listData['id'],
-                  'album_id': albumIds[i],
+                  'album_id': storedIds[albumIds[i]] ?? albumIds[i],
                   'position': i,
                 },
                 conflictAlgorithm: ConflictAlgorithm.replace,
@@ -260,8 +269,11 @@ class MigrationUtility {
   }
 
   /// Migrate album order
-  static Future<void> _migrateAlbumOrder(SharedPreferences prefs,
-      DatabaseHelper db, Map<String, int> stats) async {
+  static Future<void> _migrateAlbumOrder(
+      SharedPreferences prefs,
+      DatabaseHelper db,
+      Map<String, int> stats,
+      Map<String, String> storedIds) async {
     Logging.severe('Migrating album order');
 
     // Get album order
@@ -271,7 +283,8 @@ class MigrationUtility {
 
     if (albumOrder.isNotEmpty) {
       // Save to database
-      await db.saveAlbumOrder(albumOrder);
+      await db
+          .saveAlbumOrder([for (final id in albumOrder) storedIds[id] ?? id]);
 
       stats['albumOrder'] = albumOrder.length;
       Logging.severe('Migrated album order with ${albumOrder.length} items');

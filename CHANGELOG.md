@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Complete Albums:** Apple Music and Spotify albums with more than 50 songs open with all of them, and the songs of albums with several discs are in order.
+- **Same Number, Different Album:** An Apple Music, Deezer, Bandcamp or Discogs album is no longer taken for one of another service that has the same number, neither when opening or saving it nor when restoring a backup. Your saved albums stay as they are.
 - **Links:** Apple Music links from any country work, a link that can't be opened says why instead of showing a made-up album, and a slow one no longer replaces what you type next.
 - **Bandcamp:** Links to a single song open with that song, songs and dates are never made up when a page can't be read, and "Refresh album" works for Bandcamp albums.
 - **Ratings Stay in Place:** Updating Bandcamp tracks never moves a rating to another song, refreshing an album doesn't duplicate its songs, and pasted double albums keep the ratings of both discs.

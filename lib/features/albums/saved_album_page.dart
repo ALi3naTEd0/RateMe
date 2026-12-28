@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/album_model.dart';
 import '../../core/services/search_service.dart';
 import '../../core/services/user_data.dart';
+import '../../core/utils/album_identity.dart';
 import '../../database/database_helper.dart';
 import '../../platforms/platform_service_factory.dart';
 import '../../ui/widgets/page_layout.dart';
@@ -89,9 +90,10 @@ class _SavedAlbumPageState extends AlbumPageState<SavedAlbumPage> {
       extra['releaseDate'],
       extra['release_date'],
     ]);
+    final id = serviceAlbumId('${row['id']}');
     return {
-      'id': row['id'],
-      'collectionId': row['id'],
+      'id': id,
+      'collectionId': id,
       'name': row['name'],
       'collectionName': row['name'],
       'artist': row['artist'],

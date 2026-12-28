@@ -17,12 +17,16 @@ import '../../database/database_helper.dart';
 /// Widget that displays buttons to open an album in various streaming platforms
 class PlatformMatchWidget extends StatefulWidget {
   final Album album;
+
+  /// The id the links are stored under.
+  final String albumId;
   final bool showTitle;
   final double buttonSize;
 
   const PlatformMatchWidget({
     super.key,
     required this.album,
+    required this.albumId,
     this.showTitle = true,
     this.buttonSize = 40.0,
   });
@@ -70,7 +74,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
     super.didUpdateWidget(oldWidget);
 
     // Only re-initialize if the album actually changed
-    final currentAlbumId = widget.album.id.toString();
+    final currentAlbumId = widget.albumId;
     if (_lastInitializedAlbumId != currentAlbumId) {
       _hasInitialized = false;
       _lastInitializedAlbumId = currentAlbumId;
@@ -131,7 +135,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
 
   Future<void> _loadPlatformMatches() async {
     // Prevent redundant initialization
-    final currentAlbumId = widget.album.id.toString();
+    final currentAlbumId = widget.albumId;
     if (_hasInitialized && _lastInitializedAlbumId == currentAlbumId) {
       return;
     }
@@ -140,7 +144,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
     _lastInitializedAlbumId = currentAlbumId;
 
     try {
-      final albumId = widget.album.id.toString();
+      final albumId = widget.albumId;
 
       // First check source platform - always guaranteed
       _addSourcePlatform();
@@ -244,10 +248,10 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
 
       // Update cache
       _updateCache(
-          widget.album.id.toString(), currentPlatform, widget.album.url);
+          widget.albumId, currentPlatform, widget.album.url);
       if (urlDetectedPlatform.isNotEmpty) {
         _updateCache(
-            widget.album.id.toString(), urlDetectedPlatform, widget.album.url);
+            widget.albumId, urlDetectedPlatform, widget.album.url);
       }
     }
   }
@@ -834,7 +838,7 @@ class _PlatformMatchWidgetState extends State<PlatformMatchWidget> {
       }
     });
 
-    final albumId = widget.album.id.toString();
+    final albumId = widget.albumId;
     await Future.wait(
         toSearch.map((platform) => _findMatchForPlatform(albumId, platform)));
     if (!mounted) return;

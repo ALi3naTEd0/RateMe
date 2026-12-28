@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../database/database_helper.dart';
 import '../services/logging.dart';
+import 'album_identity.dart';
 import '../../platforms/platform_service_factory.dart';
 
 /// Utility to fix missing or incorrect album release dates in the database
@@ -181,7 +182,7 @@ class DateFixerUtility {
       }
 
       // Fall back to album ID if URL extraction failed
-      deezerId ??= albumId.toString();
+      deezerId ??= serviceAlbumId(albumId.toString());
 
       // Create a URI for the Deezer API
       final apiUrl = Uri.parse('https://api.deezer.com/album/$deezerId');
