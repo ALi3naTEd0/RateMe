@@ -38,6 +38,13 @@ jobs:
     name: Test app
     runs-on: ubuntu-24.04
     steps:
+      # Installed Flatpaks only accept updates signed with this key
+      - name: Check the Flatpak signing key
+        if: inputs.release_type != 'test' && (inputs.platforms == 'all' || inputs.platforms == 'flatpak')
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: test -n "$FLATPAK_GPG_KEY"
+
       - uses: actions/checkout@v7
 
       - name: Setup Flutter
@@ -521,3 +528,13 @@ jobs:
             git push origin main
             echo "Documentation updated successfully"
           fi
+
+  publish-site:
+    name: Publish website
+    needs: update-docs
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
+    secrets: inherit
