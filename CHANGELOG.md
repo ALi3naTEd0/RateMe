@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2-1] - 2026-12-29
+
 ### Changed
 
 - **Smaller Android App:** Code the app never used, such as parts of Google Play, is no longer included.
