@@ -99,37 +99,37 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 | Platform | Format | Download |
 |:--------:|:------:|:--------:|
-| Windows | Installer | [**RateMe_2.0.3-1.exe**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1.exe) |
-| Windows | Portable | [**RateMe_2.0.3-1_portable.zip**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1_portable.zip) |
-| macOS | Universal | [**RateMe_2.0.3-1.dmg**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1.dmg) |
+| Windows | Installer | [**RateMe_2.0.4-1.exe**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.exe) |
+| Windows | Portable | [**RateMe_2.0.4-1_portable.zip**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_portable.zip) |
+| macOS | Universal | [**RateMe_2.0.4-1.dmg**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.dmg) |
 
 ### Linux Packages
 
 | Format | Architecture | Download |
 |:------:|:-----------:|:--------:|
-| AppImage | x86_64 | [**RateMe_2.0.3-1.AppImage**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1.AppImage) |
-| DEB | amd64 | [**RateMe_2.0.3-1_amd64.deb**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1_amd64.deb) |
-| RPM | x86_64 | [**RateMe_2.0.3-1_x86_64.rpm**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1_x86_64.rpm) |
-| Flatpak | Universal | [**RateMe_2.0.3-1.flatpak**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1.flatpak) |
+| AppImage | x86_64 | [**RateMe_2.0.4-1.AppImage**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.AppImage) |
+| DEB | amd64 | [**RateMe_2.0.4-1_amd64.deb**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_amd64.deb) |
+| RPM | x86_64 | [**RateMe_2.0.4-1_x86_64.rpm**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_x86_64.rpm) |
+| Flatpak | Universal | [**RateMe_2.0.4-1.flatpak**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.flatpak) |
 | Arch Linux | - | [**AUR Instructions**](#arch-linux) |
 
 ### Mobile Applications
 
 | Platform | Version | Download |
 |:--------:|:-------:|:--------:|
-| Android | Universal | [**RateMe_2.0.3-1.apk**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1.apk) |
-| Android | arm64-v8a | [**RateMe_2.0.3-1_arm64-v8a.apk**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1_arm64-v8a.apk) |
-| Android | armeabi-v7a | [**RateMe_2.0.3-1_armeabi-v7a.apk**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1_armeabi-v7a.apk) |
-| Android | x86_64 | [**RateMe_2.0.3-1_x86_64.apk**](../../releases/download/v2.0.3-1/RateMe_2.0.3-1_x86_64.apk) |
+| Android | Universal | [**RateMe_2.0.4-1.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.apk) |
+| Android | arm64-v8a | [**RateMe_2.0.4-1_arm64-v8a.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_arm64-v8a.apk) |
+| Android | armeabi-v7a | [**RateMe_2.0.4-1_armeabi-v7a.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_armeabi-v7a.apk) |
+| Android | x86_64 | [**RateMe_2.0.4-1_x86_64.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_x86_64.apk) |
 
 </div>
 
 ## Installation
 
 ### Windows
-1. Installer: Run `RateMe_2.0.3-1.exe` and follow the installation wizard
+1. Installer: Run `RateMe_2.0.4-1.exe` and follow the installation wizard
    - Or -
-2. Portable: Extract `RateMe_2.0.3-1_portable.zip` and run `RateMe.exe`
+2. Portable: Extract `RateMe_2.0.4-1_portable.zip` and run `RateMe.exe`
 
 ### Android
 1. Choose the correct version:
@@ -149,7 +149,7 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 Note: If you're not sure which version to use, install APK-Universal
 
 ### macOS
-1. Download `RateMe_2.0.3-1.dmg`
+1. Download `RateMe_2.0.4-1.dmg`
 2. Open the DMG file
 3. Drag RateMe to your Applications folder
 4. First time running:
@@ -168,25 +168,25 @@ Then try opening the app again. This removes macOS security quarantine.
 ### Linux Installation
 
 #### AppImage
-1. Download `RateMe_2.0.3-1.AppImage`
+1. Download `RateMe_2.0.4-1.AppImage`
 2. Make it executable:
 ```bash
-chmod +x RateMe_2.0.3-1.AppImage
+chmod +x RateMe_2.0.4-1.AppImage
 ```
 3. Run it:
 ```bash
-./RateMe_2.0.3-1.AppImage
+./RateMe_2.0.4-1.AppImage
 ```
 No installation needed - the AppImage is portable and works on most Linux distributions.
 
 #### DEB Package (Ubuntu/Debian)
 ```bash
-sudo apt install ./RateMe_2.0.3-1_amd64.deb
+sudo apt install ./RateMe_2.0.4-1_amd64.deb
 ```
 
 #### RPM Package (Fedora/RHEL)
 ```bash
-sudo dnf install ./RateMe_2.0.3-1_x86_64.rpm
+sudo dnf install ./RateMe_2.0.4-1_x86_64.rpm
 ```
 
 #### Flatpak Installation
@@ -195,7 +195,7 @@ sudo dnf install ./RateMe_2.0.3-1_x86_64.rpm
 flatpak install https://ali3nated0.github.io/RateMe/rateme.flatpakref
 ```
 
-New versions arrive with the rest of your Flatpak updates. The package in [releases](../../releases/download/v2.0.3-1/RateMe_2.0.3-1.flatpak) gets them too.
+New versions arrive with the rest of your Flatpak updates. The package in [releases](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.flatpak) gets them too.
 
 ##### Uninstallation
 

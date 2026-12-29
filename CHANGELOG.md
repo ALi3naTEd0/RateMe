@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.4-1] - 2026-12-29
+
 ### Fixed
 
 - **Lists:** An album added to a list that is open in another tab shows up there, and editing the list no longer drops it.
