@@ -1,0 +1,6 @@
+* Large and multi-disc albums open with every song, in order
+* Links from any country work, and failed ones say why
+* Ratings, lists, notes and service keys are saved more safely
+* Better release dates and links to other services
+* No more access to photos, videos, music or storage
+* Smaller download

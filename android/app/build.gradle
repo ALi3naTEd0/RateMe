@@ -37,8 +37,8 @@ android {
         // Try to set a lower minSdkVersion for better compatibility
         minSdkVersion 21 // Changed from flutter.minSdkVersion to 21 for better compatibility
         targetSdkVersion flutter.targetSdkVersion
-        versionCode 23
-        versionName "2.0.2-1"
+        versionCode 403
+        versionName "2.0.3-1"
         
         // Set app name with exclamation mark
         resValue "string", "app_name", "Rate Me!"
@@ -74,4 +74,15 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// F-Droid needs the architecture in the last digit: 403 becomes 4031, 4032, 4033
+def abiCodes = ["armeabi-v7a": 1, "arm64-v8a": 2, "x86_64": 3]
+android.applicationVariants.configureEach { variant ->
+    variant.outputs.each { output ->
+        def abiCode = abiCodes[output.filters.find { it.filterType == "ABI" }?.identifier]
+        if (abiCode != null) {
+            output.versionCodeOverride = variant.versionCode * 10 + abiCode
+        }
+    }
 }

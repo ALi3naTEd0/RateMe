@@ -118,6 +118,21 @@ jobs:
           mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/RateMe_${{ inputs.version || github.event.inputs.version }}_armeabi-v7a.apk
           mv build/app/outputs/flutter-apk/app-x86_64-release.apk build/app/outputs/flutter-apk/RateMe_${{ inputs.version || github.event.inputs.version }}_x86_64.apk
 
+      # Updates only install, here and on F-Droid, if these follow the formula
+      - name: Check version codes
+        run: |
+          base=$(sed -n -E 's/^ *versionCode ([0-9]+).*/\1/p' android/app/build.gradle)
+          check() {
+            code=$(aapt dump badging "$1" | sed -n -E "s/^package:.* versionCode='([0-9]+)'.*/\1/p")
+            echo "$(basename "$1"): $code"
+            [ "$code" = "$2" ] || { echo "::error::Expected version code $2"; exit 1; }
+          }
+          apk=build/app/outputs/flutter-apk/RateMe_${{ inputs.version || github.event.inputs.version }}
+          check "$apk.apk" "$base"
+          check "${apk}_armeabi-v7a.apk" "${base}1"
+          check "${apk}_arm64-v8a.apk" "${base}2"
+          check "${apk}_x86_64.apk" "${base}3"
+
       # F-Droid rejects apps with these classes
       - name: Check for Google Play code
         run: |
