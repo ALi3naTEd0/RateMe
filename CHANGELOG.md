@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Smaller Android App:** Code the app never used, such as parts of Google Play, is no longer included.
+- **Only Secure Connections:** The Android app no longer declares that it allows unencrypted traffic.
+
 ## [2.0.1-1] - 2026-12-28
 
 ### Added

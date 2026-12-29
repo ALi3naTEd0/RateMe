@@ -118,6 +118,16 @@ jobs:
           mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/RateMe_${{ inputs.version || github.event.inputs.version }}_armeabi-v7a.apk
           mv build/app/outputs/flutter-apk/app-x86_64-release.apk build/app/outputs/flutter-apk/RateMe_${{ inputs.version || github.event.inputs.version }}_x86_64.apk
 
+      # F-Droid rejects apps with these classes
+      - name: Check for Google Play code
+        run: |
+          for apk in build/app/outputs/flutter-apk/RateMe_*.apk; do
+            if unzip -p "$apk" 'classes*.dex' | grep -aq 'com/google/android/play'; then
+              echo "::error::$(basename "$apk") contains Google Play code"
+              exit 1
+            fi
+          done
+
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:

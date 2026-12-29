@@ -1,7 +1,7 @@
 /// Contains version information for the app
 class VersionInfo {
   /// Current app version string
-  static const String versionString = '2.0.1';
+  static const String versionString = '2.0.2';
 
   /// Build number for internal tracking
   static const int buildNumber = 1;

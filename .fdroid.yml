@@ -16,9 +16,9 @@ RepoType: git
 Repo: https://github.com/ALi3naTEd0/RateMe.git
 
 Builds:
-  - versionName: 2.0.1-1
-    versionCode: 1022
-    commit: v2.0.1-1
+  - versionName: 2.0.2-1
+    versionCode: 1023
+    commit: v2.0.2-1
     sudo:
       - mkdir -p /home/runner/work/RateMe
       - chown -R vagrant /home/runner
@@ -57,9 +57,9 @@ Builds:
       - popd
       - mv $repo com.ali3nated0.rateme
 
-  - versionName: 2.0.1-1
-    versionCode: 2022
-    commit: v2.0.1-1
+  - versionName: 2.0.2-1
+    versionCode: 2023
+    commit: v2.0.2-1
     sudo:
       - mkdir -p /home/runner/work/RateMe
       - chown -R vagrant /home/runner
@@ -98,9 +98,9 @@ Builds:
       - popd
       - mv $repo com.ali3nated0.rateme
 
-  - versionName: 2.0.1-1
-    versionCode: 4022
-    commit: v2.0.1-1
+  - versionName: 2.0.2-1
+    versionCode: 4023
+    commit: v2.0.2-1
     sudo:
       - mkdir -p /home/runner/work/RateMe
       - chown -R vagrant /home/runner
@@ -147,5 +147,5 @@ VercodeOperation:
   - 2000 + %c
   - 4000 + %c
 UpdateCheckData: android/app/build.gradle|versionCode (\d+)|.|versionName "(.+)"
-CurrentVersion: 2.0.1-1
-CurrentVersionCode: 4022
+CurrentVersion: 2.0.2-1
+CurrentVersionCode: 4023
