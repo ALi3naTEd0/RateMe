@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.3-1] - 2026-12-29
+
 ### Changed
 
 - **Android Version Numbers:** The internal number of each Android download follows the order F-Droid needs.
