@@ -56,8 +56,8 @@ class _ListsPageState extends State<ListsPage> {
     }
   }
 
-  void _open(CustomList list) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => ListPage(list: list)));
+  void _open(CustomList list) => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ListPage(list: list, refresh: widget.refresh)));
 
   Future<void> _create() async {
     final list = CustomList(

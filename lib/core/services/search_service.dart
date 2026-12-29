@@ -292,10 +292,9 @@ class SearchService {
           'iTunes artist-specific search returned ${artistSearchData['resultCount']} results');
       // Combine results, filter and handle duplicates
       final Map<String, dynamic> uniqueAlbums = {};
-      // Process artist-specific search results (higher priority)
-      _processSearchResults(artistSearchData['results'], uniqueAlbums, true);
-      // Apply the same deduplication logic to general search results
+      // The general results go first: Apple returns the best match on top.
       _processSearchResults(searchData['results'], uniqueAlbums, false);
+      _processSearchResults(artistSearchData['results'], uniqueAlbums, true);
       // Filter and sort results
       final validAlbums =
           _filterAndSortAlbums(uniqueAlbums.values.toList(), query);
@@ -402,8 +401,8 @@ class SearchService {
       return dateB.compareTo(dateA);
     }
 
+    // The others keep Apple's order, which has the best match first.
     artistAlbums.sort(sortByDate);
-    otherAlbums.sort(sortByDate);
 
     // Combine results prioritizing exact artist match
     return [...artistAlbums, ...otherAlbums];

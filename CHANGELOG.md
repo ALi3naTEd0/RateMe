@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Lists:** An album added to a list that is open in another tab shows up there, and editing the list no longer drops it.
+- **Apple Music Search:** The best match comes first instead of the newest album.
+- **Pasted Tracks:** Titles that start with a number, like "15 Step", are no longer taken for a numbered list.
+
+### Changed
+
+- **Clearer Texts:** The descriptions say that Discogs links need your own keys and that scores go from 1 to 10, and Settings says that a restored backup replaces your ratings.
+
 ## [2.0.3-1] - 2026-12-29
 
 ### Changed

@@ -1,0 +1,4 @@
+* Albums added to a list that is open in another tab no longer get lost
+* Apple Music search shows the best match first
+* Pasted song titles that start with a number are read correctly
+* Clearer texts about Discogs links, scores and backups

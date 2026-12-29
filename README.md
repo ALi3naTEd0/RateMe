@@ -47,7 +47,7 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 ### Core Features
 - **Multi-Platform Support**: Rate albums from Apple Music, Spotify, Deezer, Discogs, and Bandcamp
-- **Track-by-Track Rating**: Rate individual tracks on a 0-10 scale
+- **Track-by-Track Rating**: Rate individual tracks on a 1-10 scale
 - **Custom Lists**: Organize albums into custom lists (e.g., "Best of 2023", "Prog Rock", etc.)
 - **Album Notes**: Save personal reviews, thoughts, and observations for each album
 - **Data Export/Import**: Easily backup and restore your collection
@@ -85,8 +85,8 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 ## Getting Started
 
-1. **Search for Albums**: Enter an artist or album name to search, or paste a URL from Apple Music, Bandcamp, Spotify, Deezer or Discogs
-2. **Rate Albums**: Open an album and use the sliders to rate each track from 0-10
+1. **Search for Albums**: Enter an artist or album name to search, or paste a URL from Apple Music, Bandcamp, Spotify or Deezer (Discogs links need your own keys)
+2. **Rate Albums**: Open an album and use the sliders to rate each track from 1-10
 3. **Create Lists**: Organize your music by creating custom lists
 4. **Add Album Notes**: Write personal reviews or observations about each album
 5. **Share Your Ratings**: Generate beautiful images of your ratings to share

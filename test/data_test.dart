@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rateme/core/models/custom_list.dart';
 import 'package:rateme/core/services/logging.dart';
+import 'package:rateme/core/services/search_service.dart';
 import 'package:rateme/core/services/theme_service.dart';
 import 'package:rateme/core/services/user_data.dart';
 import 'package:rateme/database/backup_converter.dart';
@@ -14,6 +15,7 @@ import 'package:rateme/database/database_helper.dart';
 import 'package:rateme/features/albums/details_page.dart';
 import 'package:rateme/features/albums/saved_album_page.dart';
 import 'package:rateme/features/custom_lists/list_page.dart';
+import 'package:rateme/features/home/home_shell.dart';
 
 import 'helpers.dart';
 
@@ -236,6 +238,89 @@ void main() {
         hasLength(4));
   });
 
+  testWidgets('a pasted title can start with a number', (tester) async {
+    await pumpPage(
+        tester,
+        desktop,
+        const DetailsPage(album: {
+          'id': 'https://rateyourmusic.com/release/album/a/b/',
+          'collectionName': 'In Rainbows',
+          'artistName': 'A',
+          'platform': 'rateyourmusic',
+          'url': 'https://rateyourmusic.com/release/album/a/b/',
+          'manualEntry': true,
+          'tracks': [],
+        }));
+    await tester.tap(find.text('Import tracks').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byType(TextField).at(1), '15 Step\nBodysnatchers\nNude');
+    await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+    await tester.pumpAndSettle();
+    final page = tester.state(find.byType(DetailsPage)) as dynamic;
+    expect([for (final track in page.tracks) '${track.position} ${track.name}'],
+        ['1 15 Step', '2 Bodysnatchers', '3 Nude']);
+    await settle(tester);
+  });
+
+  test('Apple Music keeps its best match first', () async {
+    Map<String, Object> album(int id, String artist, String name, int year) => {
+          'wrapperType': 'collection',
+          'collectionType': 'Album',
+          'collectionId': id,
+          'artistName': artist,
+          'collectionName': name,
+          'trackCount': 12,
+          'releaseDate': '$year-01-01T00:00:00Z',
+        };
+    final answer = await http.runWithClient(
+        () => SearchService.searchITunes('radiohead ok computer'),
+        () => MockClient((request) async {
+              final byArtist = '${request.url}'.contains('artistTerm');
+              return http.Response(
+                  jsonEncode({
+                    'results': byArtist
+                        ? [album(3, 'Ok Computer Band', 'New', 2025)]
+                        : [
+                            album(1, 'Radiohead', 'OK Computer', 1997),
+                            album(2, 'Tribute', 'OK Computer Covers', 2020),
+                          ],
+                  }),
+                  200);
+            }));
+    expect([for (final item in answer!['results']) item['collectionId']],
+        [1, 2, 3]);
+  });
+
+  testWidgets('an open list shows and keeps an album added in another tab',
+      (tester) async {
+    final list = CustomList(id: 'l', name: 'List', albumIds: ['1']);
+    final refresh = LibraryRefresh();
+    await pumpPage(tester, desktop, const Scaffold());
+    await tester.runAsync(() => UserData.saveCustomList(list));
+    await tester
+        .pumpWidget(MaterialApp(home: ListPage(list: list, refresh: refresh)));
+    await settle(tester);
+    await tester.runAsync(() => UserData.saveCustomList(
+        CustomList(id: 'l', name: 'List', albumIds: ['1', '3'])));
+    refresh.trigger();
+    await settle(tester);
+    expect(find.text('Mango'), findsOneWidget);
+    await tester.tap(find.byTooltip('More').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(
+        await rows(
+            tester, 'SELECT album_id FROM album_lists ORDER BY position'),
+        [
+          {'album_id': '1'},
+          {'album_id': '3'},
+        ]);
+  });
+
   testWidgets('an album taken off a list from its page stays off',
       (tester) async {
     final list = CustomList(
@@ -247,7 +332,8 @@ void main() {
     );
     await pumpPage(tester, desktop, const Scaffold());
     await tester.runAsync(() => UserData.saveCustomList(list));
-    await tester.pumpWidget(MaterialApp(home: ListPage(list: list)));
+    await tester.pumpWidget(
+        MaterialApp(home: ListPage(list: list, refresh: LibraryRefresh())));
     await settle(tester);
     await tester.tap(find.text('Zebra'));
     await settle(tester);

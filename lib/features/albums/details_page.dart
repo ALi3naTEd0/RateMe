@@ -217,16 +217,20 @@ class _DetailsPageState extends AlbumPageState<DetailsPage> {
     var disc = 1;
     final numberedTrack = RegExp(r'^\s*(\d{1,3})[.)]?\s+(.+?)\s*$');
     final durationPattern = RegExp(r'\s+(\d{1,2}):(\d{2})\s*$');
-    final hasNumberedTracks = RegExp(
-      r'^\s*\d{1,3}[.)]?\s+\S',
-      multiLine: true,
-    ).hasMatch(pastedTracksText);
+    // A single number can be part of a title, like "15 Step".
+    final hasNumberedTracks = RegExp(r'^\s*\d{1,3}[.)]?\s+\S', multiLine: true)
+                .allMatches(pastedTracksText)
+                .length >
+            1 ||
+        RegExp(r'^\s*(0*1|\d{1,3}[.)])\s+\S', multiLine: true)
+            .hasMatch(pastedTracksText);
 
     for (final rawLine in pastedTracksText.split(RegExp(r'\r?\n'))) {
       final line = rawLine.trim();
       if (line.isEmpty) continue;
 
-      final numberedMatch = numberedTrack.firstMatch(line);
+      final numberedMatch =
+          hasNumberedTracks ? numberedTrack.firstMatch(line) : null;
       if (hasNumberedTracks && numberedMatch == null) continue;
       if (numberedMatch == null && RegExp(r'^\d{1,2}:\d{2}$').hasMatch(line)) {
         continue;

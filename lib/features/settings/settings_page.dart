@@ -241,7 +241,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             SettingsRow(
               title: 'Restore a backup',
-              subtitle: 'Adds it to what you already have',
+              subtitle: 'Adds it to what you have; its ratings replace yours',
               onTap: _restoreBackup,
             ),
             SettingsRow(

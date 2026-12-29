@@ -16,7 +16,10 @@ import 'lists_page.dart';
 class ListPage extends StatefulWidget {
   final CustomList list;
 
-  const ListPage({super.key, required this.list});
+  /// Triggered when lists or albums may have changed.
+  final Listenable refresh;
+
+  const ListPage({super.key, required this.list, required this.refresh});
 
   @override
   State<ListPage> createState() => _ListPageState();
@@ -31,17 +34,29 @@ class _ListPageState extends State<ListPage> {
   @override
   void initState() {
     super.initState();
+    widget.refresh.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.refresh.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
     List<CollectionAlbum>? albums;
     try {
-      // The list can change from the page of one of its albums.
+      // The list can change from the page of any album.
       final saved = (await UserData.getCustomLists())
           .where((list) => list.id == _list.id)
           .firstOrNull;
-      if (saved != null) _list.albumIds = saved.albumIds;
+      if (saved != null) {
+        _list
+          ..name = saved.name
+          ..description = saved.description
+          ..albumIds = saved.albumIds;
+      }
       albums = await CollectionAlbum.loadList(_list.id);
     } catch (e, stack) {
       Logging.severe('Error loading the list', e, stack);
