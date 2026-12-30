@@ -114,30 +114,30 @@
       <div class="wrap">
         <h2>Download Rate Me!</h2>
         <div class="systems">
-        <div id="android">
-          <h3>Android</h3>
+        <details id="android" name="systems">
+          <summary><img src="images/android.svg" alt="" width="36" height="36"><span>Android<small>Phones and tablets</small></span></summary>
           <ul>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1_arm64-v8a.apk">Most phones<small>arm64-v8a APK</small></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1.apk">Any device<small>Universal APK</small></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1_armeabi-v7a.apk">Older phones<small>armeabi-v7a APK</small></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1_x86_64.apk">Chromebooks and emulators<small>x86_64 APK</small></a></li>
           </ul>
-        </div>
-        <div id="windows">
-          <h3>Windows</h3>
+        </details>
+        <details id="windows" name="systems">
+          <summary><img src="images/windows.svg" alt="" width="36" height="36"><span>Windows<small>Installer or portable</small></span></summary>
           <ul>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1.exe">Installer<small>EXE</small></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1_portable.zip">Portable<small>ZIP, nothing to install</small></a></li>
           </ul>
-        </div>
-        <div id="mac">
-          <h3>macOS</h3>
+        </details>
+        <details id="mac" name="systems">
+          <summary><img src="images/apple.svg" alt="" width="36" height="36"><span>macOS<small>Intel and Apple silicon</small></span></summary>
           <ul>
-            <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1.dmg">Intel and Apple silicon<small>DMG</small></a></li>
+            <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1.dmg">Any Mac<small>DMG</small></a></li>
           </ul>
-        </div>
-        <div id="linux">
-          <h3>Linux</h3>
+        </details>
+        <details id="linux" name="systems">
+          <summary><img src="images/linux.svg" alt="" width="36" height="36"><span>Linux<small>Flatpak and others</small></span></summary>
           <ul>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1.AppImage">Any distribution<small>AppImage</small></a></li>
             <li><a href="rateme.flatpakref">Flatpak<small>Updates by itself</small></a></li>
@@ -145,7 +145,7 @@
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1_x86_64.rpm">Fedora<small>RPM</small></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe#arch-linux">Arch Linux<small>Build with makepkg</small></a></li>
           </ul>
-        </div>
+        </details>
         </div>
       </div>
     </section>
@@ -189,6 +189,12 @@
       document.getElementById('others').hidden = false;
     }
     offer();
+
+    // The menus close like any other: a click elsewhere or Escape.
+    const close = except => document.querySelectorAll('.systems details[open]')
+      .forEach(menu => { if (menu !== except) menu.open = false; });
+    addEventListener('click', event => close(event.target.closest('.systems details')));
+    addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
 
     // The links above already work; this keeps them on the latest version.
     fetch('https://api.github.com/repos/ALi3naTEd0/RateMe/releases/latest')
