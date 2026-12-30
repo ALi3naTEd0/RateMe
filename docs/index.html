@@ -139,6 +139,7 @@
         <details id="linux" name="systems">
           <summary><img src="images/linux.svg" alt="" width="36" height="36"><span>Linux<small>Flatpak and others</small></span></summary>
           <ul>
+            <li><a class="store" href="https://flathub.org/apps/io.github.ali3nated0.RateMe"><span>Flathub<small>Updates by itself</small></span><img src="images/flathub.svg" alt="" width="28" height="28"></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1.AppImage">Any distribution<small>AppImage</small></a></li>
             <li><a href="rateme.flatpakref">Flatpak<small>Updates by itself</small></a></li>
             <li><a href="https://github.com/ALi3naTEd0/RateMe/releases/download/v2.0.4-1/RateMe_2.0.4-1_amd64.deb">Debian and Ubuntu<small>DEB</small></a></li>
@@ -189,7 +190,7 @@
       if (!system) return;
       const button = document.getElementById('get');
       button.textContent = 'Download for ' + system[1];
-      button.href = document.querySelector('#' + system[0] + ' a').href;
+      button.href = document.querySelector('#' + system[0] + ' a:not(.store)').href;
       document.getElementById('others').hidden = false;
     }
     offer();

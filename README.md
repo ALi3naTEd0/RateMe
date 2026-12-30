@@ -12,6 +12,9 @@
 <a href="https://discord.gg/kFGQckFz">
   <img src="https://img.shields.io/badge/Discord-Join%20Chat-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord Server">
 </a>
+<a href="https://flathub.org/apps/io.github.ali3nated0.RateMe">
+  <img src="https://img.shields.io/badge/Flathub-Get%20the%20app-000000?style=flat&logo=flathub&logoColor=white" alt="Get it on Flathub">
+</a>
 <a href="https://github.com/sponsors/ALi3naTEd0">
   <img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub">
 </a>
@@ -110,6 +113,7 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 | Format | Architecture | Download |
 |:------:|:-----------:|:--------:|
+| Flathub | Any | [**Updates by itself**](https://flathub.org/apps/io.github.ali3nated0.RateMe) |
 | AppImage | x86_64 | [**RateMe_2.0.4-1.AppImage**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.AppImage) |
 | DEB | amd64 | [**RateMe_2.0.4-1_amd64.deb**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_amd64.deb) |
 | RPM | x86_64 | [**RateMe_2.0.4-1_x86_64.rpm**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_x86_64.rpm) |

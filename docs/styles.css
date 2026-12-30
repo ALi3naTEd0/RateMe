@@ -82,6 +82,8 @@ header nav a:hover, footer a:hover { color: var(--ink); }
 .systems small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
 .systems ul { position: absolute; z-index: 1; inset: calc(100% + 8px) 0 auto; padding: 6px; border-radius: 14px; background: #29292e; box-shadow: 0 0 0 1px #3a3a40, 0 24px 48px -12px #000c; list-style: none; }
 .systems li a { display: block; padding: 10px 14px; border-radius: 9px; text-decoration: none; font-weight: 600; line-height: 1.4; }
+.systems .store { display: flex; align-items: center; justify-content: space-between; }
+.systems .store img { width: 28px; height: 28px; filter: invert(1); }
 .systems li a:hover { background: #3a3a41; }
 
 .sponsor { background: var(--violet); }
