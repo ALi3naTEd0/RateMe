@@ -15,6 +15,9 @@
 <a href="https://flathub.org/apps/io.github.ali3nated0.RateMe">
   <img src="https://img.shields.io/badge/Flathub-Get%20the%20app-000000?style=flat&logo=flathub&logoColor=white" alt="Get it on Flathub">
 </a>
+<a href="https://f-droid.org/packages/com.ali3nated0.rateme/">
+  <img src="https://img.shields.io/badge/F--Droid-Get%20the%20app-1976D2?style=flat&logo=fdroid&logoColor=white" alt="Get it on F-Droid">
+</a>
 <a href="https://github.com/sponsors/ALi3naTEd0">
   <img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub">
 </a>
@@ -124,6 +127,7 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 | Platform | Version | Download |
 |:--------:|:-------:|:--------:|
+| Android | F-Droid | [**Updates by itself**](https://f-droid.org/packages/com.ali3nated0.rateme/) |
 | Android | Universal | [**RateMe_2.0.4-1.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.apk) |
 | Android | arm64-v8a | [**RateMe_2.0.4-1_arm64-v8a.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_arm64-v8a.apk) |
 | Android | armeabi-v7a | [**RateMe_2.0.4-1_armeabi-v7a.apk**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_armeabi-v7a.apk) |
