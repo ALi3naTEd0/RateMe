@@ -6,10 +6,10 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
-  <Identity Name="ALi3naTEd0.RateMe" Publisher="CN=RateMe-Test" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="edfortuny.RateMe" Publisher="CN=58B1AF4A-C918-4CD3-9C55-6A4CF2186F60" Version="0.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Rate Me!</DisplayName>
-    <PublisherDisplayName>ALi3naTEd0</PublisherDisplayName>
+    <PublisherDisplayName>edfortuny</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>

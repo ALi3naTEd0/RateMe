@@ -2,6 +2,7 @@
 
 What to enter in Partner Center.
 
+- **Store ID:** 9PNMD92BF3VF (https://apps.microsoft.com/detail/9PNMD92BF3VF)
 - **Category:** Music
 - **Price:** Free
 - **Privacy policy:** https://ali3nated0.github.io/RateMe/privacy.html
