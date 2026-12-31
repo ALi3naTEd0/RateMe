@@ -39,6 +39,7 @@ header nav a:hover, footer a:hover { color: var(--ink); }
 .button.light { background: #fff; color: #5a22c4; }
 .button.light:hover { background: #efe8ff; }
 .give { display: flex; flex-wrap: wrap; gap: 12px; }
+.give .button { gap: 10px; }
 
 .hero { padding: clamp(36px, 5vw, 72px) max(5vw, 20px) 0; text-align: center; }
 .hero .lead { margin-inline: auto; color: var(--muted); }
