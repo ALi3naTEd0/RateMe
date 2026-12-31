@@ -2,7 +2,7 @@
 Version=1.0
 Type=Application
 Name=Rate Me
-Comment=Rate your favorite albums, song by song
+Comment=Rate your albums song by song
 Exec=/usr/bin/rateme
 Icon=rateme
 Terminal=false

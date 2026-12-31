@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.ali3nated0.RateMe</id>
   <name>Rate Me!</name>
-  <summary>Rate your favorite albums, song by song</summary>
+  <summary>Rate your albums song by song</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <developer id="io.github.ali3nated0">
