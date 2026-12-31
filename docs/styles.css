@@ -89,6 +89,13 @@ header nav a:hover, footer a:hover { color: var(--ink); }
 .sponsor { background: var(--violet); }
 .sponsor .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 32px; }
 
+.text { max-width: 760px; }
+.text h2 { margin-top: 48px; font-size: 26px; line-height: 1.2; }
+.text p, .text ul { margin-top: 14px; }
+.text .lead { margin-top: 20px; }
+.text ul { padding-left: 22px; }
+.text .date { margin-top: 40px; color: var(--muted); }
+
 footer { padding: 32px max(5vw, 20px) 44px; color: var(--muted); font-size: 15px; }
 footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; }
 footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
