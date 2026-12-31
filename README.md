@@ -15,6 +15,9 @@
 <a href="https://github.com/sponsors/ALi3naTEd0">
   <img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub">
 </a>
+<a href="https://ko-fi.com/edfortuny">
+  <img src="https://img.shields.io/badge/Donate-Ko--fi-FF6433?style=flat&logo=kofi&logoColor=white" alt="Donate on Ko-fi">
+</a>
 
 </div>
 
@@ -458,7 +461,7 @@ To contribute:
 
 ## Sponsor
 
-Rate Me! is free, has no ads and is made by one person. If you enjoy it, you can [sponsor the project on GitHub](https://github.com/sponsors/ALi3naTEd0).
+Rate Me! is free, has no ads and is made by one person. If you enjoy it, you can [sponsor the project on GitHub](https://github.com/sponsors/ALi3naTEd0) or [donate on Ko-fi](https://ko-fi.com/edfortuny).
 
 ## License
 
