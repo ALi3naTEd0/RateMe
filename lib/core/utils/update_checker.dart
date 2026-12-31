@@ -13,8 +13,15 @@ class UpdateChecker {
   static const String githubReleasesUrl =
       'https://github.com/ALi3naTEd0/RateMe/releases';
 
-  /// Flatpak brings the new versions by itself.
-  static final updatedByStore = Platform.environment.containsKey('FLATPAK_ID');
+  /// Flatpak and the Microsoft Store bring the new versions by themselves.
+  static final updatedByStore =
+      Platform.environment.containsKey('FLATPAK_ID') ||
+          isStorePath(Platform.resolvedExecutable);
+
+  /// Windows keeps the apps of its store in this folder.
+  @visibleForTesting
+  static bool isStorePath(String executable) =>
+      executable.toLowerCase().contains(r'\windowsapps\');
 
   /// The newest version, or null when this is it. Throws when it is not
   /// possible to know.

@@ -299,6 +299,15 @@ void main() {
     expect(DeezerArtworkFixer.isSmallCover(''), isTrue);
   });
 
+  test('the Microsoft Store version leaves updates to the store', () {
+    expect(
+        UpdateChecker.isStorePath(
+            r'C:\Program Files\WindowsApps\RateMe_2.0.5.0_x64__abc\rateme.exe'),
+        isTrue);
+    expect(UpdateChecker.isStorePath(r'C:\Program Files\Rate Me\rateme.exe'),
+        isFalse);
+  });
+
   test('updates are found, and a failed check is not "up to date"', () async {
     expect(UpdateChecker.isNewerVersion('2.0.0-1', 'v2.0.1-1'), isTrue);
     expect(UpdateChecker.isNewerVersion('2.0.0-1', 'v2.0.0-2'), isTrue);

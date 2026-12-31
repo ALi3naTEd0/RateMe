@@ -354,6 +354,8 @@ jobs:
           # Move nested files to root of dist/ if needed
           find dist -mindepth 2 -type f -exec mv -t dist/ {} + 2>/dev/null || echo "No files to move"
           find dist -type d -empty -delete 2>/dev/null || echo "No empty dirs to remove"
+          # Only the Microsoft Store can sign and install this one
+          rm -f dist/*_store.msix
           echo "Final dist content:"
           ls -lh dist/
 
