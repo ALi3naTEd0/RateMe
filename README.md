@@ -498,7 +498,7 @@ The MIT License is a permissive license that is short and to the point. It allow
 
 ## Contact
 
-[Discord](https://discord.gg/3VMtQjRYmV)
+[![Discord](https://img.shields.io/badge/Discord-Join%20Chat-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/3VMtQjRYmV)
 
 Project Link: [https://github.com/ALi3naTEd0/RateMe](https://github.com/ALi3naTEd0/RateMe)
 

@@ -31,7 +31,7 @@ header { padding: 18px max(5vw, 20px); }
 header .wrap { display: flex; align-items: center; gap: 8px 28px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; font-size: 20px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; }
 header nav { display: flex; gap: 0 24px; }
-header nav a, footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+header nav a, footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); text-decoration: none; }
 header nav a:hover, footer a:hover { color: var(--ink); }
 
 .button { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 12px; background: var(--violet); color: #fff; font-weight: 600; text-decoration: none; }
@@ -112,6 +112,9 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
   .systems summary { height: auto; min-height: 80px; }
   .systems ul { position: static; margin-top: 8px; }
   header .extra { display: none; }
+  header nav a { justify-content: center; min-width: 44px; }
+  header nav span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  header nav { gap: 0; margin-right: -11px; }
   /* The computer window would be too small to read here. */
   .stage .window { display: none; }
   picture .window { width: min(76%, 300px); margin: 0 auto; border-radius: 22px; }
