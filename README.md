@@ -9,7 +9,7 @@
 ![Last Commit](https://img.shields.io/github/last-commit/ALi3naTEd0/RateMe)
 ![Stars](https://img.shields.io/github/stars/ALi3naTEd0/RateMe)
 
-<a href="https://discord.gg/kFGQckFz">
+<a href="https://discord.gg/3VMtQjRYmV">
   <img src="https://img.shields.io/badge/Discord-Join%20Chat-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord Server">
 </a>
 <a href="https://flathub.org/apps/io.github.ali3nated0.RateMe">
@@ -498,7 +498,7 @@ The MIT License is a permissive license that is short and to the point. It allow
 
 ## Contact
 
-[Discord](https://discord.gg/kFGQckFz)
+[Discord](https://discord.gg/3VMtQjRYmV)
 
 Project Link: [https://github.com/ALi3naTEd0/RateMe](https://github.com/ALi3naTEd0/RateMe)
 
