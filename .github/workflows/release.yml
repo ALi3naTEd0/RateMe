@@ -386,6 +386,43 @@ jobs:
           echo "Setting release URL to: $RELEASE_URL"
           echo "url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
 
+  # Microsoft reviews it and signs it. The first version has to be sent by hand
+  # in Partner Center; this stays quiet until the keys of its API are here.
+  microsoft-store:
+    name: Send to the Microsoft Store
+    needs: [create-release, windows-build]
+    if: inputs.release_type == 'release' && needs.windows-build.result == 'success'
+    runs-on: windows-2025-vs2026
+    env:
+      TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+      SELLER_ID: ${{ secrets.SELLER_ID }}
+      CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+    steps:
+      - name: Without keys there is nothing to do
+        if: env.CLIENT_SECRET == ''
+        shell: bash
+        run: echo "::notice::The Microsoft Store keys are not set, so this version was not sent"
+
+      - uses: actions/download-artifact@v8
+        if: env.CLIENT_SECRET != ''
+        with:
+          name: RateMe-Store
+          path: store
+
+      - uses: microsoft/microsoft-store-apppublisher@v1.4
+        if: env.CLIENT_SECRET != ''
+
+      - name: Send the package
+        if: env.CLIENT_SECRET != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+          $package = (Get-ChildItem store -Filter *_store.msix).FullName
+          msstore publish $package --appId 9PNMD92BF3VF --replacePackages
+
   # STEP 4: UPDATE DOCUMENTATION - Update docs with new version links
   update-docs:
     name: Update Documentation
