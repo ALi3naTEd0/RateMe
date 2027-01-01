@@ -94,7 +94,7 @@ BEGIN
             VALUE "FileDescription", "Rate Me!" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "Rate Me!" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2024-2026 ALi3naTEd0. MIT License." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2024-2027 ALi3naTEd0. MIT License." "\0"
             VALUE "OriginalFilename", "rateme.exe" "\0"
             VALUE "ProductName", "Rate Me!" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
