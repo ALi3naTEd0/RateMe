@@ -18,6 +18,9 @@
 <a href="https://f-droid.org/packages/com.ali3nated0.rateme/">
   <img src="https://img.shields.io/badge/F--Droid-Get%20the%20app-1976D2?style=flat&logo=fdroid&logoColor=white" alt="Get it on F-Droid">
 </a>
+<a href="https://apps.microsoft.com/detail/9PNMD92BF3VF">
+  <img src="https://img.shields.io/badge/Microsoft%20Store-Get%20the%20app-0078D4?style=flat&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyBmaWxsPSJ3aGl0ZSIgdmlld0JveD0iMCAwIDI0IDI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxwYXRoIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTcgNlY0YTIgMiAwIDAgMSAyLTJoNmEyIDIgMCAwIDEgMiAydjJoNWExIDEgMCAwIDEgMSAxdjEyYTMgMyAwIDAgMS0zIDNINGEzIDMgMCAwIDEtMy0zVjdhMSAxIDAgMCAxIDEtMWg1Wm0yIDBoNlY0SDl2MlpNNy4yIDkuMnY0LjNoNC4zVjkuMkg3LjJabTUuMyAwdjQuM2g0LjNWOS4yaC00LjNabS01LjMgNS4zdjQuM2g0LjN2LTQuM0g3LjJabTUuMyAwdjQuM2g0LjN2LTQuM2gtNC4zWiIvPjwvc3ZnPg%3D%3D" alt="Get it from the Microsoft Store">
+</a>
 <a href="https://github.com/sponsors/ALi3naTEd0">
   <img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub">
 </a>
@@ -108,6 +111,7 @@ Welcome to **Rate Me!**, an app designed for music lovers to discover, rate, and
 
 | Platform | Format | Download |
 |:--------:|:------:|:--------:|
+| Windows | Microsoft Store | [**Updates by itself**](https://apps.microsoft.com/detail/9PNMD92BF3VF) |
 | Windows | Installer | [**RateMe_2.0.4-1.exe**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.exe) |
 | Windows | Portable | [**RateMe_2.0.4-1_portable.zip**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1_portable.zip) |
 | macOS | Universal | [**RateMe_2.0.4-1.dmg**](../../releases/download/v2.0.4-1/RateMe_2.0.4-1.dmg) |
